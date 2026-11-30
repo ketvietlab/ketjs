@@ -142,6 +142,10 @@ The built-in adapters prepare queue and idempotency tables on first use for each
 database connection or pool. Transactions reuse that setup after it commits, while jobs
 and idempotency records still use the connection of the transaction that writes them.
 
+For outbound email, use `smtpTransport()` from `@ketvietlab/ketjs/smtp` in `serve.openTransport`.
+It supports STARTTLS and implicit TLS without adding dependencies. See the
+[SMTP transport guide](../docs/content/docs/integrations.md#smtp-transport) for configuration and receipts.
+
 ## Generate API contracts
 
 `ket openapi --deployment NAME --out openapi/NAME.json` generates an OpenAPI 3.1 document from the compiled
