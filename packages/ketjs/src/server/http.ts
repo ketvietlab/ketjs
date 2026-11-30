@@ -841,10 +841,13 @@ const readBody = async (req: IncomingMessage, maxBytes: number): Promise<Record<
 }
 
 export function createKetServer(o: ServeOpts) {
-  return createHttpServer(o, process.env.KET_DEV === '1')
+  return createHttpServer(o, { development: process.env.KET_DEV === '1' })
 }
 
-export async function createHttpServer(o: ServeOpts, development: boolean) {
+export async function createHttpServer(
+  o: ServeOpts,
+  { development, previewPath }: { development: boolean; previewPath?: string },
+) {
   if (!o.adapter && !o.pool)
     throw new KetErr({ code: 'E_NO_DATABASE', message: 'createKetServer needs either an adapter or a pool' })
   if (o.pool && !o.resolveDatastore)
@@ -1098,8 +1101,9 @@ export async function createHttpServer(o: ServeOpts, development: boolean) {
       }
 
       const frameworkPath = url.pathname.startsWith('/_ket/')
-      const introspectionPath = url.pathname === MANIFEST_PATH || url.pathname === AGENT_PATH
-      const matched = development || !introspectionPath ? matchRoute(url.pathname) : null
+      const introspectionDisabled =
+        !development && (url.pathname === MANIFEST_PATH || url.pathname === AGENT_PATH)
+      const matched = introspectionDisabled ? null : matchRoute(url.pathname)
       if (matched && (!frameworkPath || matched.path.startsWith('/_ket/'))) {
         route = matched.path
         const { handler, cors } = matched.value
@@ -1334,8 +1338,12 @@ export async function createHttpServer(o: ServeOpts, development: boolean) {
         )
       }
 
-      // A production theme's page fallback must not turn a missing framework route into a page.
-      if (o.theme && (development || !frameworkPath)) {
+      // The configured preview is a framework route that uses the theme renderer.
+      if (
+        o.theme &&
+        !introspectionDisabled &&
+        (development || !frameworkPath || url.pathname === previewPath)
+      ) {
         const theme = await resolveTheme(url, req)
         if (!theme) {
           res.writeHead(404, { 'content-type': 'text/plain' })

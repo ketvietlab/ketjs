@@ -286,6 +286,54 @@ test('boot: a theme fallback cannot render missing framework routes in productio
   }
 })
 
+test('boot: production renders the configured theme preview and keeps introspection disabled', async (t) => {
+  const pages = defineModule({
+    name: 'draft_pages',
+    functions: {
+      resolve: { anonymous: true, input: { path: 'text' }, effects: [], handler: () => null },
+      preview: {
+        anonymous: true,
+        input: { token: 'text' },
+        effects: [],
+        handler: (_ctx, { token }) =>
+          token === 'draft-token' ? { id: 'draft', title: 'Draft title', layout: [] } : null,
+      },
+    },
+  })
+  const theme = defineTheme({
+    name: 'draft_theme',
+    templates: { layout: '<html><body><h1>{{ page.title }}</h1></body></html>' },
+  })
+
+  for (const previewPath of [undefined, '/_ket/draft-preview', '/_ket/agent']) {
+    await t.test(previewPath ?? 'default preview path', async (t) => {
+      const app = defineDeployment({
+        name: 'themed_preview',
+        modules: [pages],
+        theme,
+        serve: {
+          pages: { resolve: 'draft_pages.resolve', previewResolve: 'draft_pages.preview', previewPath },
+        },
+      })
+      const booted = await bootDeployment(app, { env: { ...memory, KET_DEV: '0' }, port: 0 })
+      t.after(() => booted.close())
+      const get = (path: string) => fetch(`http://127.0.0.1:${booted.port}${path}?token=draft-token`)
+
+      if (previewPath !== '/_ket/agent') {
+        const preview = await get(previewPath ?? '/_ket/preview')
+        assert.equal(preview.status, 200)
+        assert.match(await preview.text(), /<h1>Draft title<\/h1>/)
+        assert.match(preview.headers.get('cache-control') ?? '', /no-store/)
+      }
+      for (const path of ['/_ket/agent', '/_ket/manifest', '/_ket/absent']) {
+        const absent = await get(path)
+        assert.equal(absent.status, 404)
+        assert.deepEqual(await absent.json(), { code: 'E_NOT_FOUND', message: `no route for ${path}` })
+      }
+    })
+  }
+})
+
 test('boot: an absent development branch header keeps branch reads unrestricted', async () => {
   const branchNotes = defineModule({
     name: 'branch_notes',

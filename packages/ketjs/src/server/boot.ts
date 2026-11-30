@@ -1588,7 +1588,10 @@ export async function bootDeploymentFromSpec(
         : {}),
     },
   }
-  const server = await createHttpServer(serverOptions, config.developmentIdentity)
+  const server = await createHttpServer(serverOptions, {
+    development: config.developmentIdentity,
+    ...(pages?.previewResolve ? { previewPath } : {}),
+  })
 
   const port = await server.listen(config.port, config.host)
 

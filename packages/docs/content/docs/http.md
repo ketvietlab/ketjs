@@ -69,8 +69,8 @@ and deliberately public content. The functions called by an anonymous route must
 `KET_DEV=1`. In production both return the standard unknown-route `404`, including in tenant-routed
 deployments. The `ket agent` and `ket manifest` CLI commands read the workspace directly and work
 in either mode.
-In production, unmatched paths under the reserved `/_ket/` prefix return the same JSON `404`
-even when a theme renders other unmatched paths as pages.
+In production, unhandled `/_ket/` paths return the same JSON `404`. When `serve.pages.previewResolve`
+is configured, the theme serves previews at `serve.pages.previewPath`, which defaults to `/_ket/preview`.
 
 `/_ket/health` returns `{ "ok": true }` in production. With `KET_DEV=1` it includes deployment,
 datastore, tenant (when applicable), module and locale details for a booted deployment. Use the
