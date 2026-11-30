@@ -53,3 +53,59 @@ export declare function jsx(type: string | JSXComponent<RuntimeProps>, propertie
 
 ## jsxs (value)
 export declare function jsxs(type: string | JSXComponent<RuntimeProps>, properties: RuntimeProps | null, _key?: unknown): TemplateResult;
+
+# Referenced workspace declarations
+
+### packages/ketjs-view/dist/jsx-runtime.d.ts — Element
+type Element = TemplateResult;
+
+### packages/ketjs-view/dist/jsx-runtime.d.ts — ElementChildrenAttribute
+interface ElementChildrenAttribute {
+        children: JSXChild;
+    }
+
+### packages/ketjs-view/dist/jsx-runtime.d.ts — ElementType
+type ElementType = string | JSXComponent<never>;
+
+### packages/ketjs-view/dist/jsx-runtime.d.ts — IntrinsicElements
+interface IntrinsicElements {
+        [tag: string]: IntrinsicProps;
+    }
+
+### packages/ketjs-view/dist/jsx-runtime.d.ts — RuntimeProps
+type RuntimeProps = Record<string, unknown> & {
+    children?: JSXChild;
+};
+
+### packages/ketjs-view/dist/render.d.ts — EACH
+const EACH: unique symbol;
+
+### packages/ketjs-view/dist/render.d.ts — EachResult
+export type EachResult = {
+    [EACH]: true;
+    items: unknown[];
+    keyOf: (item: unknown, i: number) => unknown;
+    render: (item: unknown, i: number) => TemplateResult;
+};
+
+### packages/ketjs-view/dist/render.d.ts — RESULT
+const RESULT: unique symbol;
+
+### packages/ketjs-view/dist/render.d.ts — Renderable
+export type Renderable = TemplateResult | EachResult | Markup | string | number | boolean | null | undefined;
+
+### packages/ketjs-view/dist/render.d.ts — TemplateResult
+export type TemplateResult = {
+    [RESULT]: true;
+    strings: readonly string[];
+    values: unknown[];
+};
+
+### packages/ketjs-view/dist/ssr.d.ts — MARKUP
+const MARKUP: unique symbol;
+
+### packages/ketjs-view/dist/ssr.d.ts — Markup
+export type Markup = {
+    readonly html: string;
+    readonly [MARKUP]: true;
+};

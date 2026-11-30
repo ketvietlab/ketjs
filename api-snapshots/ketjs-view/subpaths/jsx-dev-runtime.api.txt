@@ -50,3 +50,54 @@ export type JSXComponent<Props = Record<string, unknown>> = (props: Props) => Te
 
 ## jsxDEV (value)
 export declare function jsxDEV(type: string | JSXComponent<never>, properties: Record<string, unknown> | null, key?: unknown, isStaticChildren?: boolean): TemplateResult;
+
+# Referenced workspace declarations
+
+### packages/ketjs-view/dist/jsx-runtime.d.ts — Element
+type Element = TemplateResult;
+
+### packages/ketjs-view/dist/jsx-runtime.d.ts — ElementChildrenAttribute
+interface ElementChildrenAttribute {
+        children: JSXChild;
+    }
+
+### packages/ketjs-view/dist/jsx-runtime.d.ts — ElementType
+type ElementType = string | JSXComponent<never>;
+
+### packages/ketjs-view/dist/jsx-runtime.d.ts — IntrinsicElements
+interface IntrinsicElements {
+        [tag: string]: IntrinsicProps;
+    }
+
+### packages/ketjs-view/dist/render.d.ts — EACH
+const EACH: unique symbol;
+
+### packages/ketjs-view/dist/render.d.ts — EachResult
+export type EachResult = {
+    [EACH]: true;
+    items: unknown[];
+    keyOf: (item: unknown, i: number) => unknown;
+    render: (item: unknown, i: number) => TemplateResult;
+};
+
+### packages/ketjs-view/dist/render.d.ts — RESULT
+const RESULT: unique symbol;
+
+### packages/ketjs-view/dist/render.d.ts — Renderable
+export type Renderable = TemplateResult | EachResult | Markup | string | number | boolean | null | undefined;
+
+### packages/ketjs-view/dist/render.d.ts — TemplateResult
+export type TemplateResult = {
+    [RESULT]: true;
+    strings: readonly string[];
+    values: unknown[];
+};
+
+### packages/ketjs-view/dist/ssr.d.ts — MARKUP
+const MARKUP: unique symbol;
+
+### packages/ketjs-view/dist/ssr.d.ts — Markup
+export type Markup = {
+    readonly html: string;
+    readonly [MARKUP]: true;
+};

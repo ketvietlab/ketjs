@@ -70,3 +70,44 @@ export declare function renderPdf(document: ReportDocument, options: PdfRenderOp
 
 ## renderReportHtml (value)
 export declare function renderReportHtml(document: ReportDocument): string;
+
+# Referenced workspace declarations
+
+### packages/ketjs/dist/pdf/markup.d.ts — ReportText
+export type ReportText = {
+    kind: 'text';
+    value: string;
+};
+
+### packages/ketjs/dist/theme/ktl/compile.d.ts — CompileOpts
+export type CompileOpts = {
+    filters?: Record<string, Filter>;
+    translate?: (key: string, params?: Record<string, unknown>) => string;
+    renderJoint?: JointRenderer;
+    renderRegion?: RegionRenderer;
+    renderIsland?: IslandRenderer;
+    renderSections?: SectionsRenderer;
+    renderSlot?: (name: string, scope: Scope) => string;
+    renderTemplate?: (name: string, scope: Scope, from: string) => string;
+    name?: string;
+    mode?: 'theme' | 'report' | 'frame';
+    maxIterations?: number;
+};
+
+### packages/ketjs/dist/theme/ktl/compile.d.ts — Filter
+export type Filter = (value: unknown, arg?: unknown) => unknown;
+
+### packages/ketjs/dist/theme/ktl/compile.d.ts — IslandRenderer
+export type IslandRenderer = (name: string, scope: Scope) => string;
+
+### packages/ketjs/dist/theme/ktl/compile.d.ts — JointRenderer
+export type JointRenderer = (joint: string, scope: Scope) => string;
+
+### packages/ketjs/dist/theme/ktl/compile.d.ts — RegionRenderer
+export type RegionRenderer = (name: string, scope: Scope) => string;
+
+### packages/ketjs/dist/theme/ktl/compile.d.ts — Scope
+export type Scope = Record<string, unknown>;
+
+### packages/ketjs/dist/theme/ktl/compile.d.ts — SectionsRenderer
+export type SectionsRenderer = (scope: Scope) => string;

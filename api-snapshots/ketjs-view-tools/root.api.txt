@@ -138,3 +138,71 @@ export declare function loadConfig(root?: string): Promise<ResolvedViewConfig>;
 
 ## transformKetJsx (value)
 export declare function transformKetJsx(source: string, options?: KetJsxOptions): Promise<KetJsxResult>;
+
+# Referenced workspace declarations
+
+### packages/ketjs-view/dist/host.d.ts — HostNode
+export type HostNode = {
+    id: number;
+    tag?: string;
+    attrs?: Record<string, string>;
+    children?: HostNode[];
+    text?: string;
+    rawHtml?: string;
+    parent: HostNode | null;
+};
+
+### packages/ketjs-view/dist/island.d.ts — IslandController
+export type IslandController<Props extends IslandProps = IslandProps> = {
+    view: IslandView;
+    mount?(context: IslandMountContext): void;
+    update?: {
+        call(props: Readonly<Props>): void;
+    }['call'];
+    dispose?(): void;
+};
+
+### packages/ketjs-view/dist/island.d.ts — IslandElement
+export type IslandElement = HostNode & {
+    getAttribute(name: string): string | null;
+    setAttribute?(name: string, value: string): void;
+    querySelectorAll(sel: string): Iterable<IslandElement>;
+    childNodes?: Iterable<IslandElement>;
+    parentNode?: IslandElement | null;
+};
+
+### packages/ketjs-view/dist/island.d.ts — IslandFactory
+export type IslandFactory<Props extends IslandProps = IslandProps> = {
+    call(props: Readonly<Props>): IslandView | IslandController<Props>;
+}['call'];
+
+### packages/ketjs-view/dist/island.d.ts — IslandMountContext
+export type IslandMountContext = {
+    root: IslandElement;
+    lifetime: AbortSignal;
+};
+
+### packages/ketjs-view/dist/island.d.ts — IslandProps
+export type IslandProps = Record<string, unknown>;
+
+### packages/ketjs-view/dist/island.d.ts — IslandView
+export type IslandView = () => TemplateResult;
+
+### packages/ketjs-view/dist/render.d.ts — RESULT
+const RESULT: unique symbol;
+
+### packages/ketjs-view/dist/render.d.ts — TemplateResult
+export type TemplateResult = {
+    [RESULT]: true;
+    strings: readonly string[];
+    values: unknown[];
+};
+
+### packages/ketjs-view/dist/ssr.d.ts — MARKUP
+const MARKUP: unique symbol;
+
+### packages/ketjs-view/dist/ssr.d.ts — Markup
+export type Markup = {
+    readonly html: string;
+    readonly [MARKUP]: true;
+};

@@ -159,3 +159,11 @@ export type MirrorWriting<I, R> = {
 
 ## createMirror (value, experimental)
 export declare function createMirror(options?: MirrorOptions): Mirror;
+
+# Referenced workspace declarations
+
+### packages/ketjs-view/dist/form.d.ts — ReadonlySignal
+export type ReadonlySignal<T> = {
+    (): T;
+    peek(): T;
+};

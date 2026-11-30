@@ -65,7 +65,8 @@ in the same change.
 - When changing published declarations, run `npm run build` and `npm run api:snapshot:check`.
   For an intentional change, regenerate with `npm run api:snapshot:update` after building, then
   review and commit the diff under `api-snapshots/`. The check uses the declaration target in
-  each published package's export map and follows aliases to record their signatures.
+  each published package's export map and follows aliases and transitive references to record
+  signatures, including workspace types that are used but not exported by that entry point.
 
 ## Coordinated versions and audit evidence
 

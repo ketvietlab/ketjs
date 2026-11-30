@@ -68,3 +68,18 @@ export type TaskOutcome<R> = {
 
 ## defineStore (value, experimental)
 export declare function defineStore<Input, Deps, S extends Record<string, unknown>>(id: string, setup: (input: Readonly<Input>, deps: Deps, use: StoreScope) => S): StoreFactory<Input, Deps, S>;
+
+# Referenced workspace declarations
+
+### packages/ketjs-view/dist/form.d.ts — ReadonlySignal
+export type ReadonlySignal<T> = {
+    (): T;
+    peek(): T;
+};
+
+### packages/ketjs-view/dist/signal.d.ts — Signal
+export type Signal<T> = {
+    (): T;
+    set(next: T | ((prev: T) => T)): T;
+    peek(): T;
+};

@@ -558,3 +558,45 @@ const valuesFromFormData: (entries: Iterable<readonly [string, unknown]>) => For
 
 ## when (value)
 export declare function when(cond: unknown, render: () => TemplateResult, otherwise?: () => TemplateResult): TemplateResult | string;
+
+# Referenced workspace declarations
+
+### packages/ketjs-view/dist/form.d.ts — FormValidationDetails
+type FormValidationDetails = {
+    issues: ValidationIssue[];
+    fieldErrors: Record<string, ValidationIssue[]>;
+    formErrors: ValidationIssue[];
+    dropped: string[];
+};
+
+### packages/ketjs-view/dist/host.d.ts — CountingHost
+export type CountingHost = Host & {
+    ops: Record<string, number>;
+    fire(node: HostNode, event: string, payload?: unknown): void;
+    reset(): void;
+    text(node: HostNode): string;
+    html(node: HostNode): string;
+    root(): HostNode;
+};
+
+### packages/ketjs-view/dist/host.d.ts — DomLike
+type DomLike = {
+    createElement(tag: string): unknown;
+    createElementNS?(namespace: string, tag: string): unknown;
+    createTextNode(data: string): unknown;
+    parseHTML?(html: string): {
+        childNodes: Iterable<unknown>;
+    };
+};
+
+### packages/ketjs-view/dist/render.d.ts — EACH
+const EACH: unique symbol;
+
+### packages/ketjs-view/dist/render.d.ts — RESULT
+const RESULT: unique symbol;
+
+### packages/ketjs-view/dist/signal.d.ts — Cleanup
+type Cleanup = () => void;
+
+### packages/ketjs-view/dist/ssr.d.ts — MARKUP
+const MARKUP: unique symbol;

@@ -92,6 +92,37 @@ test('detects an altered declaration signature through its re-exports', (context
   ])
 })
 
+test('tracks transitive workspace declarations reached through an unexported signature type', (context) => {
+  const { root, write } = fixture(context)
+  write(
+    'api/dist/library.d.ts',
+    `import type { Details as ImportedDetails } from './details.js';
+${declarations}
+interface PrivateResult { details: ImportedDetails }
+export declare function readDetails(): PrivateResult;`,
+  )
+  write('api/dist/index.d.ts', `export { readDetails } from './library.js';`)
+  const details = `export interface Details { next?: Nested }
+interface Nested { details: Details; count: number }
+interface Unused { other: string }`
+  write('api/dist/details.d.ts', details)
+  snapshotApi(root, true)
+
+  write('api/dist/details.d.ts', details.replace('other: string', 'other: boolean'))
+  assert.deepEqual(snapshotApi(root).differences, [])
+
+  write('api/dist/details.d.ts', details.replace('count: number', 'count: bigint'))
+  assert.deepEqual(snapshotApi(root).differences, [
+    '@fixtures/api: changed snapshot at api-snapshots/api/root.api.txt',
+    '@fixtures/api/types: changed snapshot at api-snapshots/api/subpaths/types.api.txt',
+  ])
+
+  const snapshot = readFileSync(join(root, 'api-snapshots/api/root.api.txt'), 'utf8')
+  assert.match(snapshot, /interface PrivateResult\b/)
+  assert.match(snapshot, /interface Nested\b/)
+  assert.doesNotMatch(snapshot, /interface Unused\b/)
+})
+
 test('detects an obsolete public entrypoint and removes its snapshot in update mode', (context) => {
   const { root, write } = fixture(context)
   write('api/package.json', JSON.stringify({ ...manifest, exports: { '.': manifest.exports['.'] } }))

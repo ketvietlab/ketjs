@@ -187,8 +187,9 @@ transactions, scope, permissions, decimals, time, jobs and tests.
 Read [AGENTS.md](AGENTS.md) for repository boundaries, contribution rules, and local verification
 scope. Each package's README describes its public purpose and entry points.
 
-The [public API snapshots](api-snapshots/) record each published entry point's export names and
-TypeScript declarations. Run `npm run build` followed by `npm run api:snapshot:check` to verify them.
+The [public API snapshots](api-snapshots/) record each published entry point's export names,
+TypeScript declarations, and the workspace declarations those signatures rely on. Run
+`npm run build` followed by `npm run api:snapshot:check` to verify them.
 For an intentional API change, run `npm run api:snapshot:update` after building and review the diff
 before committing it.
 

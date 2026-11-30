@@ -3838,3 +3838,420 @@ const withPlacementIds: (layout: readonly Placement[], digest: (input: string) =
 export declare function withPublicStorage(privateStorage: Storage, publicStorage: Storage, options?: {
     baseUrl?: string | null;
 }): Storage;
+
+# Referenced workspace declarations
+
+### packages/ketjs-view/dist/form.d.ts — FormValidationDetails
+type FormValidationDetails = {
+    issues: ValidationIssue[];
+    fieldErrors: Record<string, ValidationIssue[]>;
+    formErrors: ValidationIssue[];
+    dropped: string[];
+};
+
+### packages/ketjs-view/dist/host.d.ts — CountingHost
+export type CountingHost = Host & {
+    ops: Record<string, number>;
+    fire(node: HostNode, event: string, payload?: unknown): void;
+    reset(): void;
+    text(node: HostNode): string;
+    html(node: HostNode): string;
+    root(): HostNode;
+};
+
+### packages/ketjs-view/dist/host.d.ts — DomLike
+type DomLike = {
+    createElement(tag: string): unknown;
+    createElementNS?(namespace: string, tag: string): unknown;
+    createTextNode(data: string): unknown;
+    parseHTML?(html: string): {
+        childNodes: Iterable<unknown>;
+    };
+};
+
+### packages/ketjs-view/dist/i18n.d.ts — TranslateOptions
+export type TranslateOptions = {
+    fallback?: string;
+    onMissing?: (key: string, locale: string) => void;
+};
+
+### packages/ketjs-view/dist/render.d.ts — EACH
+const EACH: unique symbol;
+
+### packages/ketjs-view/dist/render.d.ts — RESULT
+const RESULT: unique symbol;
+
+### packages/ketjs-view/dist/signal.d.ts — Cleanup
+type Cleanup = () => void;
+
+### packages/ketjs-view/dist/ssr.d.ts — MARKUP
+const MARKUP: unique symbol;
+
+### packages/ketjs/dist/agent/capabilities.d.ts — AgentTool
+export type AgentTool = {
+    name: string;
+    description: string;
+    inputSchema: {
+        type: 'object';
+        properties: Record<string, {
+            type: string;
+            format?: string;
+            description?: string;
+        }>;
+        required: string[];
+    };
+    effects: string[];
+    idempotent: boolean;
+    dryRunnable: boolean;
+    mutates: boolean;
+    crossCompany: boolean;
+};
+
+### packages/ketjs/dist/agent/capabilities.d.ts — CompositionSchema
+export type CompositionSchema = {
+    sections: Record<string, {
+        by: string;
+        title: string;
+        settings: Record<string, string>;
+    }>;
+    regions: Record<string, {
+        providedBy: string[];
+    }>;
+    joints: Record<string, {
+        owner: string;
+        props: Record<string, string>;
+        filledBy: string[];
+    }>;
+    tokens: string[];
+    contentTypes: Manifest['contentTypes'];
+    taxonomies: Manifest['taxonomies'];
+};
+
+### packages/ketjs/dist/data/expr.d.ts — COLUMN_HANDLE
+const COLUMN_HANDLE: unique symbol;
+
+### packages/ketjs/dist/data/migrate.d.ts — Column
+export type Column = {
+    sql: string;
+    base: FieldBase;
+    optional: boolean;
+    by: string;
+    target: string | null;
+};
+
+### packages/ketjs/dist/data/migrate.d.ts — Index
+export type Index = {
+    fields: string[];
+    unique: boolean;
+    by: string;
+};
+
+### packages/ketjs/dist/data/migrate.d.ts — Table
+export type Table = {
+    model: string;
+    owner: string;
+    columns: Record<string, Column>;
+    indexes: Record<string, Index>;
+};
+
+### packages/ketjs/dist/data/query.d.ts — Preload
+export type Preload = {
+    name: string;
+};
+
+### packages/ketjs/dist/data/query.d.ts — QueryKind
+export type QueryKind = 'select' | 'count' | 'delete' | 'group';
+
+### packages/ketjs/dist/kernel/diff.d.ts — DiffItem
+export type DiffItem = {
+    severity: Severity;
+    code: string;
+    message: string;
+    hint?: string;
+};
+
+### packages/ketjs/dist/kernel/diff.d.ts — Severity
+export type Severity = 'breaking' | 'risky' | 'safe';
+
+### packages/ketjs/dist/kernel/workspace.d.ts — WorkerSpec
+export type WorkerSpec = {
+    queues: Record<string, number>;
+    pollMinMs?: number;
+    pollMaxMs?: number;
+    tenantRefreshMs?: number;
+    leaseMs?: number;
+    shutdownGraceMs?: number;
+    scheduleSweepMs?: number;
+};
+
+### packages/ketjs/dist/kernel/workspace.d.ts — Workspace
+export type Workspace = {
+    deployments: Record<string, Manifest>;
+    datastores: Record<string, {
+        schema: Schema;
+        deployments: string[];
+        modules: string[];
+    }>;
+    shared: string[];
+    soloed: Record<string, string[]>;
+};
+
+### packages/ketjs/dist/pdf/markup.d.ts — ReportText
+export type ReportText = {
+    kind: 'text';
+    value: string;
+};
+
+### packages/ketjs/dist/server/fn.d.ts — CallOptions
+export type CallOptions = {
+    adapter: Adapter;
+    manifest: Manifest;
+    dryRun?: boolean;
+    actor?: string | null;
+    correlationId?: string | null;
+    idempotencyKey?: string | null;
+    idempotencyNamespace?: string | null;
+    idempotencyDigest?: string | null;
+    scope?: import('../types.ts').Scope;
+    allow?: readonly string[] | null;
+    queueNotify?: boolean;
+    timezone?: string;
+    log?: Logger;
+};
+
+### packages/ketjs/dist/server/fn.d.ts — CallResult
+export type CallResult = {
+    ok: true;
+    value: unknown;
+    writes: WriteRecord[];
+    dryRun: boolean;
+    replayed?: boolean;
+};
+
+### packages/ketjs/dist/server/form.d.ts — ValidationSource
+type ValidationSource = readonly ValidationIssue[] | Pick<FormValidationResult, 'issues'>;
+
+### packages/ketjs/dist/server/http.d.ts — AssetMount
+export type AssetMount = {
+    prefix: string;
+    dir?: string;
+    resolve?: (rest: string, url: URL, req: IncomingMessage) => Promise<string | null>;
+};
+
+### packages/ketjs/dist/server/http.d.ts — HttpRoute
+type HttpRoute = (url: URL, req: IncomingMessage, params: RouteParams) => Promise<RouteResult> | RouteResult;
+
+### packages/ketjs/dist/server/http.d.ts — ServeOpts
+export type ServeOpts = {
+    shutdownGraceMs?: number;
+    manifest: Manifest;
+    adapter?: Adapter | null;
+    pool?: AdapterPool;
+    resolveDatastore?: (url: URL, req: IncomingMessage) => string | null;
+    theme?: ThemeRuntime | ((url: URL, req: IncomingMessage) => Promise<ThemeRuntime | null>);
+    islandClients?: ThemeRuntime['clients'] | ((url: URL, req: IncomingMessage) => Promise<ThemeRuntime['clients']>);
+    islandNames?: readonly string[] | ((url: URL, req: IncomingMessage) => Promise<readonly string[]>);
+    browserBehaviors?: ThemeRuntime['behaviors'] | ((url: URL, req: IncomingMessage) => Promise<ThemeRuntime['behaviors']>);
+    buildId?: string;
+    port?: number;
+    streamStore?: StreamStore;
+    resolveStream?: (id: string, url: URL, req: IncomingMessage) => string | null | Promise<string | null>;
+    streamTimeoutMs?: number;
+    streamPollMs?: number;
+    maxJsonBodyBytes?: number;
+    rateLimit?: (url: URL, req: IncomingMessage) => RatePolicy | null;
+    log?: Logger;
+    renderErrorPage?: (o: {
+        code: string;
+        status: number;
+        url: URL;
+        req: IncomingMessage;
+    }) => Promise<string | null>;
+    resolveLocale?: (url: URL, req: IncomingMessage) => string;
+    resolveScope?: (url: URL, req: IncomingMessage) => Scope | Promise<Scope>;
+    resolveActor?: (url: URL, req: IncomingMessage) => string | null | Promise<string | null>;
+    onFunctionDenied?: (event: {
+        fn: string;
+        actor: string;
+        scope: Scope;
+    }, url: URL, req: IncomingMessage) => Promise<void>;
+    resolveAllow?: (url: URL, req: IncomingMessage) => Promise<readonly string[] | null>;
+    resolveIdentityOrigin?: (url: URL, req: IncomingMessage) => Promise<'session' | 'request' | null>;
+    functionLog?: (tenant: string, scope: Scope, actor: string | null, correlationId: string) => Logger;
+    errorDetail?: boolean;
+    timezone?: string;
+    queueNotify?: boolean;
+    assets?: AssetMount | AssetMount[];
+    routes?: Record<string, HttpRoute>;
+    pageRender?: (scope: Record<string, unknown>) => RouteResult | null;
+    pageScope?: (url: URL, req: IncomingMessage) => Record<string, unknown> | Promise<Record<string, unknown>>;
+    pagePrivate?: (url: URL, req: IncomingMessage) => boolean;
+    siteTokens?: (url: URL, req: IncomingMessage) => Promise<Record<string, string> | null>;
+    pageRegion?: string;
+};
+
+### packages/ketjs/dist/server/idem.d.ts — IdemRecord
+export type IdemRecord = {
+    state: 'pending' | 'done';
+    result: unknown;
+    digest: string | null;
+};
+
+### packages/ketjs/dist/server/log/types.d.ts — LogDriverName
+export type LogDriverName = 'auto' | 'console' | 'pretty' | 'file' | 'null';
+
+### packages/ketjs/dist/server/queue.d.ts — EnqueueJobOptions
+export type EnqueueJobOptions = Omit<JobEnqueueOptions, 'company'> & {
+    queue?: string;
+    maxAttempts?: number;
+    actor?: string | null;
+    scope?: Scope;
+};
+
+### packages/ketjs/dist/server/respond.d.ts — RESPONSE
+const RESPONSE: unique symbol;
+
+### packages/ketjs/dist/server/runtime.d.ts — RuntimeOptions
+type RuntimeOptions = {
+    env?: Record<string, string | undefined>;
+    port?: number;
+    role?: LogProcess;
+    openLog?: OpenLog;
+};
+
+### packages/ketjs/dist/server/stream.d.ts — Chunk
+export type Chunk = {
+    seq: number;
+    data: unknown;
+};
+
+### packages/ketjs/dist/server/stream.d.ts — Since
+export type Since = {
+    chunks: Chunk[];
+    done: boolean;
+    summary: unknown;
+    nextSeq: number;
+};
+
+### packages/ketjs/dist/server/stream.d.ts — StreamOptions
+export type StreamOptions = {
+    store?: StreamStore;
+    flushMs?: number;
+    flushEvery?: number;
+};
+
+### packages/ketjs/dist/server/stream.d.ts — Streams
+export type Streams = Awaited<ReturnType<typeof createStreams>>;
+
+### packages/ketjs/dist/server/streamstore.d.ts — Batch
+export type Batch = {
+    seq: number;
+    chunks: unknown[];
+};
+
+### packages/ketjs/dist/server/streamstore.d.ts — SinceResult
+export type SinceResult = {
+    batches: Batch[];
+    done: boolean;
+    summary: unknown;
+    nextSeq: number;
+};
+
+### packages/ketjs/dist/server/tenants.d.ts — Tenant
+export type Tenant = {
+    key: string;
+    adapter: Adapter;
+    live: Manifest;
+    theme: ThemeRuntime | null;
+    joints: (locale: string) => Joints;
+    sessions: Sessions | null;
+};
+
+### packages/ketjs/dist/server/tenants.d.ts — TenantSpec
+export type TenantSpec = {
+    resolve: (url: URL, req: IncomingMessage) => string | null;
+    open: (key: string, config: RuntimeConfig) => Adapter | Promise<Adapter>;
+    exists?: (key: string, config: RuntimeConfig) => boolean | Promise<boolean>;
+    list: () => Promise<string[]>;
+    max?: number;
+    idleMs?: number;
+};
+
+### packages/ketjs/dist/server/tenants.d.ts — Tenants
+export type Tenants = {
+    keyOf: (url: URL, req: IncomingMessage) => string;
+    pool: AdapterPool | null;
+    with: <T>(key: string, fn: (t: Tenant) => Promise<T>) => Promise<T>;
+    ofRequest: <T>(url: URL, req: IncomingMessage, fn: (t: Tenant) => Promise<T>) => Promise<T>;
+    listen: (key: string, channel: string, onMessage: (payload: string) => void, onReady?: () => void) => Promise<() => Promise<void>>;
+    keys: () => Promise<string[]>;
+    close: () => Promise<void>;
+};
+
+### packages/ketjs/dist/server/worker.d.ts — BootWorkerOptions
+type BootWorkerOptions = {
+    env?: Record<string, string | undefined>;
+    workerId?: string;
+    now?: () => Date;
+    random?: () => number;
+    log?: (entry: WorkerLog) => void;
+    openLog?: OpenLog;
+};
+
+### packages/ketjs/dist/theme/ktl/compile.d.ts — CompileOpts
+export type CompileOpts = {
+    filters?: Record<string, Filter>;
+    translate?: (key: string, params?: Record<string, unknown>) => string;
+    renderJoint?: JointRenderer;
+    renderRegion?: RegionRenderer;
+    renderIsland?: IslandRenderer;
+    renderSections?: SectionsRenderer;
+    renderSlot?: (name: string, scope: Scope) => string;
+    renderTemplate?: (name: string, scope: Scope, from: string) => string;
+    name?: string;
+    mode?: 'theme' | 'report' | 'frame';
+    maxIterations?: number;
+};
+
+### packages/ketjs/dist/theme/ktl/compile.d.ts — Compiled
+export type Compiled = {
+    render(scope: Scope): string;
+    jointsUsed: string[];
+    regionsUsed: string[];
+    islandsUsed: string[];
+};
+
+### packages/ketjs/dist/theme/ktl/compile.d.ts — Filter
+export type Filter = (value: unknown, arg?: unknown) => unknown;
+
+### packages/ketjs/dist/theme/ktl/compile.d.ts — IslandRenderer
+export type IslandRenderer = (name: string, scope: Scope) => string;
+
+### packages/ketjs/dist/theme/ktl/compile.d.ts — JointRenderer
+export type JointRenderer = (joint: string, scope: Scope) => string;
+
+### packages/ketjs/dist/theme/ktl/compile.d.ts — RegionRenderer
+export type RegionRenderer = (name: string, scope: Scope) => string;
+
+### packages/ketjs/dist/theme/ktl/compile.d.ts — Scope
+export type Scope = Record<string, unknown>;
+
+### packages/ketjs/dist/theme/ktl/compile.d.ts — SectionsRenderer
+export type SectionsRenderer = (scope: Scope) => string;
+
+### packages/ketjs/dist/theme/render.d.ts — ThemeRuntime
+export type ThemeRuntime = {
+    renderRegion(name: string, scope: Scope): string;
+    templates: Record<string, Compiled>;
+    islands: IslandRegistry;
+    clients: Record<string, {
+        src: string;
+        export: string;
+    }>;
+    behaviors: Record<string, {
+        src: string;
+        export: string;
+        when?: string;
+    }>;
+    tokensCss: string;
+};
