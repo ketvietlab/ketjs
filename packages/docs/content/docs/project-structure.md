@@ -19,6 +19,7 @@ order: 2
 | `openapi/` | The generated, committed OpenAPI document; Biome leaves it as generated. |
 | `package.json` | Released dependencies and application commands. |
 | `tsconfig.json` | TypeScript/TSX compilation to executable artifacts. |
+| `Dockerfile`, `.dockerignore` | [Container packaging](/docs/deployment/#containerize-a-scaffolded-application) for the HTTP and worker roles. |
 
 The initial scaffold is intentionally small. Separate a growing module's functions, routes and views into its own files while keeping one explicit public module declaration.
 

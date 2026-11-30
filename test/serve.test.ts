@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { bootDeployment, defineDeployment, defineModule, readConfig, from, eq, json } from '@ketvietlab/ketjs'
 import type { Ctx } from '@ketvietlab/ketjs'
 import { scaffold } from '../packages/ketjs/src/scaffold/index.ts'
-import { mkdtempSync, readFileSync, existsSync } from 'node:fs'
+import { mkdtempSync, readFileSync, existsSync, rmSync } from 'node:fs'
 import { Server } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -383,6 +383,37 @@ test('ket new: refuses to overwrite rather than eat work', () => {
   const dir = mkdtempSync(join(tmpdir(), 'ket-new-'))
   scaffold('shop', dir)
   assert.throws(() => scaffold('shop', dir), /refusing to overwrite/)
+})
+
+test('ket new: packages both starters for HTTP and worker containers', (t) => {
+  const nodeVersion = readFileSync(new URL('../../.nvmrc', import.meta.url), 'utf8').trim()
+  for (const auth of ['none', 'session'] as const) {
+    const dir = mkdtempSync(join(tmpdir(), 'ket-new-docker-'))
+    t.after(() => rmSync(dir, { recursive: true, force: true }))
+    scaffold('shop', dir, { auth })
+
+    const dockerfile = readFileSync(join(dir, 'Dockerfile'), 'utf8')
+    assert.equal(dockerfile.split('\n')[0], `FROM node:${nodeVersion}-bookworm-slim AS base`)
+    assert.match(dockerfile, /^FROM base AS build$/m)
+    assert.match(dockerfile, /^FROM base AS runtime$/m)
+    assert.match(dockerfile, /^COPY package\.json package-lock\.json \.\/$/m)
+    assert.match(dockerfile, /^RUN npm ci$/m)
+    assert.match(dockerfile, /^RUN npm run build && npm prune --omit=dev$/m)
+    assert.match(dockerfile, /^COPY --from=build \/app\/dist \.\/dist$/m)
+    assert.match(dockerfile, /^USER node$/m)
+    assert.match(dockerfile, /^ENV HOST=0\.0\.0\.0$/m)
+    assert.match(dockerfile, /^HEALTHCHECK .*\\$/m)
+    assert.match(dockerfile, /node:net.+process\.env\.PORT.+127\.0\.0\.1/)
+    assert.ok(dockerfile.includes('ENTRYPOINT ["node", "node_modules/.bin/ket"]'))
+    assert.ok(dockerfile.includes('CMD ["serve", "--workspace", "dist/ket.workspace.js"]'))
+
+    const ignored = readFileSync(join(dir, '.dockerignore'), 'utf8').split('\n')
+    for (const pattern of ['**/node_modules', '/dist', '**/.ket', '**/.env', '**/.env.*', '**/.npmrc']) {
+      assert.ok(ignored.includes(pattern), `missing .dockerignore pattern: ${pattern}`)
+    }
+    const workspace = readFileSync(join(dir, 'ket.workspace.ts'), 'utf8')
+    assert.ok(workspace.includes('worker: { queues: { default: 1 } }'))
+  }
 })
 
 test('ket new: includes a pinned Spec tool and prints the runnable API docs command', () => {
