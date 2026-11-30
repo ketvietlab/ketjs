@@ -1573,7 +1573,7 @@ export async function bootDeploymentFromSpec(
     },
   })
 
-  const port = await server.listen(config.port)
+  const port = await server.listen(config.port, config.host)
 
   const banner = async () => {
     const at = `http://${config.host}:${port}`

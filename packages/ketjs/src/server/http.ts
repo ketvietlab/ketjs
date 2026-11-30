@@ -1472,9 +1472,9 @@ export async function createKetServer(o: ServeOpts) {
   return {
     server,
     streams: await streamsFor(o.adapter ?? null),
-    listen(port = o.port ?? 3000): Promise<number> {
+    listen(port = o.port ?? 3000, host?: string): Promise<number> {
       return new Promise((resolve) =>
-        server.listen(port, () => resolve((server.address() as { port: number }).port)),
+        server.listen({ port, host }, () => resolve((server.address() as { port: number }).port)),
       )
     },
     close(): Promise<void> {
