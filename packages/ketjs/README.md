@@ -123,6 +123,10 @@ to fail on token conflict warnings too. `compose()` binds function and job handl
 The server returned by `await createKetServer(...)` accepts `listen(port, host)`. The optional
 `host` is passed to Node. Pass `0` as the port to let Node select an ephemeral port.
 
+The built-in adapters prepare queue and idempotency tables on first use for each open
+database connection or pool. Transactions reuse that setup after it commits, while jobs
+and idempotency records still use the connection of the transaction that writes them.
+
 ## Generate API contracts
 
 `ket openapi --deployment NAME --out openapi/NAME.json` generates an OpenAPI 3.1 document from the compiled

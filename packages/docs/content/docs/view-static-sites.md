@@ -15,7 +15,7 @@ Node.js 24.22.3 or later on 24.x, or 26.13.1 or later is required.
 
 ```bash
 # Run from: /path/to/projects
-npm create @ketvietlab/view@latest my-site
+npm create @ketvietlab/view@{{VERSION}} my-site
 cd my-site
 npm install
 npm run dev

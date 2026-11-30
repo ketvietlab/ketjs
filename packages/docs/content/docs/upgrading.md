@@ -15,7 +15,7 @@ The current coordinated release is `{{VERSION}}`. Use the same exact version for
 application needs. KetSuite and its design system have their own release process.
 
 KetJS `{{VERSION}}` requires Node.js 24.22.3 or later on 24.x, or 26.13.1 or later.
-Update development, CI and production images before upgrading. See [Changes in {{VERSION}}](#changes-in-0-9-0)
+Update development, CI and production images before upgrading. See [Changes in {{VERSION}}](#current-release-changes)
 for the affected contracts.
 
 The 0.8.0 release added opt-in Mirror and island stores without changing application data schemas.
@@ -78,6 +78,8 @@ These changes are planned for KetJS 1.0.
 | Function effects | An undeclared cross-module `read:` or `write:` effect now fails composition with `E_FN_EFFECT_NOT_DEPENDED`. Plain `ket check` and `ket check --strict` both fail. Strict mode also fails on `E_TOKEN_CONFLICT` warnings for different values set by unrelated modules. | Use `depends` for required modules and `optional` for soft integrations. Guard access to optional modules at runtime. |
 | Composition warnings | `CompositionWarning` now allows only `E_TOKEN_CONFLICT`. This narrows `Manifest.diagnostics`, `Diagnostics.warnings`, and the argument to `Diagnostics.warn()`. | Update code that matches other composition warning codes. Use your own diagnostic type or collection for application warnings. |
 | Removed exports | `registerFunctions`, `registerJobs`, and `_resetIdempotency` have been removed. | Delete their imports and calls. `compose()` binds function and job handlers to the manifest. Use a fresh test datastore for clean idempotency records. |
+
+<span id="current-release-changes"></span>
 
 ## Changes in {{VERSION}}
 

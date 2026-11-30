@@ -84,6 +84,9 @@ in the same change.
   (`version-audit.mjs gate` and `required`).
 - An already published version and tag remain immutable. Audit adoption at the existing VERSION does not
   permit overwriting its packages; future package changes require a new version and the release gates.
+- A SemVer prerelease such as `1.0.0-rc.1` follows the same synchronization and audit process. Publish
+  its matching `v` tag as a GitHub prerelease. The npm workflow publishes the five packages under `next`
+  and preserves `latest` for stable versions.
 
 ## Documentation rules
 

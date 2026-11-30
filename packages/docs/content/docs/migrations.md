@@ -221,6 +221,8 @@ Custom adapters implement the public `Adapter` interface:
 type Adapter = {
   name: string
   readonly transaction?: boolean
+  readonly databaseIdentity?: object
+  afterCommit?(callback: () => void): void
   open(): Promise<void>
   close(): Promise<void>
   exec(sql: string): Promise<void>
@@ -238,6 +240,13 @@ Call `assertAdapter()` during construction to catch missing methods. A transacti
 receive an adapter bound to the transaction's connection and mark it with `transaction: true`; this
 lets framework operations join that transaction instead of trying to nest another one. Optional
 notifications must never be the only job-delivery guarantee.
+
+To reuse queue and idempotency schema setup across transactions, expose the same `databaseIdentity`
+object on the root adapter and every transaction adapter it creates. Use a fresh identity for each
+opened connection or pool. On the transaction adapter, `afterCommit` registers synchronous,
+non-throwing callbacks. Run them only after the database confirms the transaction committed
+successfully. Discard them on rollback or commit failure. Without these optional members, the
+framework may repeat schema setup in later transactions.
 
 ## Tenant fleets
 

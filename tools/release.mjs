@@ -11,14 +11,13 @@ import { once } from 'node:events'
 import { createServer } from 'node:net'
 import { setTimeout as delay } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
-import { materializeVersion } from './version.mjs'
+import { materializeVersion, readVersion } from './version.mjs'
 import { NODE_ENGINES } from './node-security.mjs'
 import { stagePackage } from './release-files.mjs'
 
 const ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)))
 const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm'
 const node = process.execPath
-const command = process.argv[2] ?? 'check'
 
 // Publish order: every package comes after the packages it depends on.
 const workspaces = [
@@ -38,6 +37,32 @@ const workspaces = [
 /** @param {string} message @returns {never} */
 const fail = (message) => {
   throw new Error(`release check failed: ${message}`)
+}
+
+// VERSION has already been validated by readVersion; only prereleases contain a hyphen.
+/** @param {string} version */
+const isPrerelease = (version) => version.includes('-')
+
+/** @param {string} version @param {string | undefined} tag */
+const verifyReleaseTag = (version, tag) => {
+  if (tag !== `v${version}`) fail(`release tag ${tag ?? 'missing'} does not match v${version}`)
+}
+
+/** @param {string} version @param {string | undefined} tag @param {{ isDraft?: boolean, isPrerelease?: boolean }} release */
+export function verifyGitHubRelease(version, tag, release) {
+  verifyReleaseTag(version, tag)
+  if (release.isDraft !== false) fail(`GitHub release ${tag} must be published`)
+  const prerelease = isPrerelease(version)
+  if (release.isPrerelease !== prerelease)
+    fail(`GitHub release ${tag} must be marked as ${prerelease ? 'a prerelease' : 'a stable release'}`)
+}
+
+/** @param {string} version @param {string} tarball */
+export function npmPublishArgs(version, tarball) {
+  const args = ['publish', tarball, '--access', 'public', '--provenance']
+  // Keep npm's implicit latest behavior and its downgrade protection for stable versions.
+  if (isPrerelease(version)) args.push('--tag', 'next')
+  return args
 }
 
 /** @param {string} path */
@@ -355,10 +380,6 @@ const publishedShasum = (name, version) => {
 
 /** @param {Map<string, string>} tarballs @param {string} version */
 const publish = (tarballs, version) => {
-  if (process.env.GITHUB_ACTIONS !== 'true') fail('publish is restricted to GitHub Actions')
-  if (process.env.RELEASE_TAG !== `v${version}`)
-    fail(`release tag ${process.env.RELEASE_TAG ?? 'missing'} does not match v${version}`)
-
   for (const workspace of workspaces) {
     const tarball = tarballs.get(workspace.name) ?? fail(`missing tarball for ${workspace.name}`)
     const localShasum = createHash('sha1').update(readFileSync(tarball)).digest('hex')
@@ -369,23 +390,35 @@ const publish = (tarballs, version) => {
       console.log(`already published ${workspace.name}@${version} with matching contents; skipping`)
       continue
     }
-    run(npm, ['publish', tarball, '--access', 'public', '--provenance'])
+    run(npm, npmPublishArgs(version, tarball))
   }
 }
 
-if (!['check', 'pack', 'publish'].includes(command)) fail('usage: node tools/release.mjs check|pack|publish')
-const version = verifyMetadata()
-const temporary = mkdtempSync(join(tmpdir(), 'ketjs-release-'))
-const destination = command === 'pack' ? join(ROOT, '.release') : join(temporary, 'tarballs')
-if (command === 'pack') {
-  rmSync(destination, { recursive: true, force: true })
-  mkdirSync(destination, { recursive: true })
-}
-try {
-  const tarballs = pack(destination, version)
-  if (command === 'publish') publish(tarballs, version)
-  else await smoke(tarballs, version, temporary)
-  if (command === 'pack') console.log(`release tarballs are ready in ${destination}`)
-} finally {
-  rmSync(temporary, { recursive: true, force: true })
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const command = process.argv[2] ?? 'check'
+  if (command === 'verify-release') {
+    verifyGitHubRelease(readVersion(), process.env.RELEASE_TAG, JSON.parse(readFileSync(0, 'utf8')))
+  } else {
+    if (!['check', 'pack', 'publish'].includes(command))
+      fail('usage: node tools/release.mjs check|pack|publish|verify-release')
+    if (command === 'publish') {
+      if (process.env.GITHUB_ACTIONS !== 'true') fail('publish is restricted to GitHub Actions')
+      verifyReleaseTag(readVersion(), process.env.RELEASE_TAG)
+    }
+    const version = verifyMetadata()
+    const temporary = mkdtempSync(join(tmpdir(), 'ketjs-release-'))
+    const destination = command === 'pack' ? join(ROOT, '.release') : join(temporary, 'tarballs')
+    if (command === 'pack') {
+      rmSync(destination, { recursive: true, force: true })
+      mkdirSync(destination, { recursive: true })
+    }
+    try {
+      const tarballs = pack(destination, version)
+      if (command === 'publish') publish(tarballs, version)
+      else await smoke(tarballs, version, temporary)
+      if (command === 'pack') console.log(`release tarballs are ready in ${destination}`)
+    } finally {
+      rmSync(temporary, { recursive: true, force: true })
+    }
+  }
 }

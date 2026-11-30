@@ -7,7 +7,7 @@ order: 1
 
 ```bash
 # Run from: /path/to/projects
-npx -y @ketvietlab/ketjs@latest new notes
+npx -y @ketvietlab/ketjs@{{VERSION}} new notes
 cd notes
 npm install
 npm run dev

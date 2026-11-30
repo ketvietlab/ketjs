@@ -7,7 +7,7 @@ order: 2
 
 ```bash
 # Run from: /path/to/projects
-npm create @ketvietlab/view@latest my-site
+npm create @ketvietlab/view@{{VERSION}} my-site
 cd my-site
 npm install
 npm run dev
