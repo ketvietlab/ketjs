@@ -142,6 +142,11 @@ The built-in adapters prepare queue and idempotency tables on first use for each
 database connection or pool. Transactions reuse that setup after it commits, while jobs
 and idempotency records still use the connection of the transaction that writes them.
 
+Node diagnostics channels expose the lifecycles of HTTP requests, functions, context database
+queries and job attempts. Incoming W3C trace context follows function calls into durable jobs
+and is restored by the worker. See the [logging guide](https://ketjs.dev/docs/logging/#lifecycle-tracing)
+for the event contract and an OpenTelemetry attachment.
+
 ## Generate API contracts
 
 `ket openapi --deployment NAME --out openapi/NAME.json` generates an OpenAPI 3.1 document from the compiled

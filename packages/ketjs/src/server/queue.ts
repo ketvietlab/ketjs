@@ -7,6 +7,7 @@ import { KetError } from '../kernel/errors.ts'
 import { isDateText, parseType } from '../kernel/types.ts'
 import type { Adapter, JobEnqueueOptions, JobEnqueueResult, Manifest, Row, Scope } from '../types.ts'
 import { oncePerDatabase } from './system-schema.ts'
+import { currentTraceparent } from './tracing.ts'
 
 export const JOB_CHANNEL = 'ket_job_ready'
 
@@ -37,6 +38,8 @@ export type DurableJob = {
   workerId: string | null
   leaseUntil: string | null
   actor: string | null
+  /** W3C trace context inherited at enqueue time, or null for untraced jobs. */
+  traceparent: string | null
   scope: Scope
   uniqueKey: string | null
   errors: Array<{ at: string; attempt: number; message: string }>
@@ -94,6 +97,7 @@ CREATE TABLE IF NOT EXISTS ket_job (
   worker_id     TEXT,
   lease_until   TEXT,
   actor         TEXT,
+  traceparent   TEXT,
   company_id    TEXT,
   companies     TEXT,
   branch        TEXT,
@@ -121,6 +125,7 @@ CREATE TABLE IF NOT EXISTS ket_job (
   worker_id     TEXT,
   lease_until   TIMESTAMPTZ,
   actor         TEXT,
+  traceparent   TEXT,
   company_id    TEXT,
   companies     TEXT,
   branch        TEXT,
@@ -205,6 +210,7 @@ const toJob = (r: Row): DurableJob => {
     workerId: r.worker_id == null ? null : String(r.worker_id),
     leaseUntil: iso(r.lease_until),
     actor: r.actor == null ? null : String(r.actor),
+    traceparent: typeof r.traceparent === 'string' ? r.traceparent : null,
     scope: {
       company: r.company_id == null ? null : String(r.company_id),
       ...(companies === null ? {} : { companies }),
@@ -271,6 +277,8 @@ const ensureSchema = oncePerDatabase(async (target) => {
   await target.exec(target.name === 'postgres' ? DDL_POSTGRES : DDL_SQLITE)
   if (before.ket_job?.job && !before.ket_job.branch)
     await target.exec('ALTER TABLE ket_job ADD COLUMN branch TEXT')
+  if (before.ket_job?.job && !before.ket_job.traceparent)
+    await target.exec('ALTER TABLE ket_job ADD COLUMN traceparent TEXT')
   await target.exec(INDEX_DDL)
   if (migrateLegacy) {
     // V1 used queue as both routing key and operation name. Preserve its rows
@@ -388,6 +396,7 @@ function queueOn(adapter: Adapter, options: { now?: () => Date; notify?: boolean
         o.maxAttempts ?? 20,
         runAt.toISOString(),
         o.actor ?? null,
+        currentTraceparent(),
         scope.company,
         scope.companies == null ? null : encode(scope.companies),
         scope.branch ?? null,
@@ -400,7 +409,7 @@ function queueOn(adapter: Adapter, options: { now?: () => Date; notify?: boolean
       const insert = () =>
         adapter.run(
           `INSERT INTO ket_job
-           (id, job, queue, args, state, priority, max_attempts, scheduled_at, actor,
+           (id, job, queue, args, state, priority, max_attempts, scheduled_at, actor, traceparent,
             company_id, companies, branch, branches, unique_key, inserted_at, updated_at)
            VALUES (${placeholders}) ON CONFLICT DO NOTHING`,
           values,

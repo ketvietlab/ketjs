@@ -475,6 +475,7 @@ export type DurableJob = {
     workerId: string | null;
     leaseUntil: string | null;
     actor: string | null;
+    traceparent: string | null;
     scope: Scope;
     uniqueKey: string | null;
     errors: Array<{
@@ -2799,6 +2800,26 @@ export type TemplateResult = {
     values: unknown[];
 };
 
+## TraceEnd (type)
+export type TraceEnd = Readonly<{
+    span: TraceSpan;
+    durationMs: number;
+    route: string | null;
+    statusCode: number | null;
+}>;
+
+## TraceError (type)
+export type TraceError = Readonly<{
+    span: TraceSpan;
+    code: string;
+}>;
+
+## TraceSpan (type)
+export type TraceSpan = Readonly<TraceFields & {
+    parent: TraceSpan | null;
+    traceparent: string | null;
+}>;
+
 ## Translator (type)
 export type Translator = {
     (key: string, params?: Record<string, unknown>): string;
@@ -4229,6 +4250,26 @@ export type Tenants = {
     listen: (key: string, channel: string, onMessage: (payload: string) => void, onReady?: () => void) => Promise<() => Promise<void>>;
     keys: () => Promise<string[]>;
     close: () => Promise<void>;
+};
+
+### packages/ketjs/dist/server/tracing.d.ts — TraceFields
+type TraceFields = {
+    kind: 'request';
+    method: string;
+    upgrade: boolean;
+} | {
+    kind: 'function';
+    function: string | null;
+} | {
+    kind: 'query';
+    operation: 'all' | 'run';
+    owner: string;
+} | {
+    kind: 'job';
+    job: string;
+    jobId: string;
+    queue: string;
+    attempt: number;
 };
 
 ### packages/ketjs/dist/server/worker.d.ts — BootWorkerOptions

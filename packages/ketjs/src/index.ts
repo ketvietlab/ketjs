@@ -247,6 +247,7 @@ export type {
 export type { StreamStore, Writer } from './server/stream.ts'
 export { createQueue, queueFor, JOB_CHANNEL } from './server/queue.ts'
 export type { DurableJob, JobState, Queue, QueueListOptions } from './server/queue.ts'
+export type { TraceEnd, TraceError, TraceSpan } from './server/tracing.ts'
 export { createIdempotency } from './server/idem.ts'
 export {
   FormValidationError,
