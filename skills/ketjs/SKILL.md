@@ -78,6 +78,8 @@ on all IPv4 interfaces. See `cli-config.md` and `deployment.md` for runtime conf
 Use `/_ket/health/live` for HTTP liveness and `/_ket/health/ready` for readiness. The
 [deployment guide](https://ketjs.dev/docs/deployment/#health-and-graceful-shutdown) covers
 the optional `serve.readiness` check and shutdown behavior.
+`/_ket/agent` and `/_ket/manifest` are available only with `KET_DEV=1`. Production `/_ket/health`
+returns only `{ "ok": true }`. Use `ket agent` and `ket manifest` to inspect the workspace in any mode.
 
 For `ket new` containers, follow **Containerize a scaffolded application** in `deployment.md`.
 Build one image from the npm lockfile for both roles. The generated image defaults to `serve` and

@@ -53,6 +53,9 @@ export type HttpRouteEntry = HttpRoute | { handler: HttpRoute; cors?: CorsPolicy
  */
 /** What a client is told about a failure it did not cause. */
 const INTERNAL_ERROR = { code: 'E_INTERNAL', message: 'internal error' } as const
+export const HEALTH_PATH = '/_ket/health'
+const MANIFEST_PATH = '/_ket/manifest'
+export const AGENT_PATH = '/_ket/agent'
 
 export const statusForError = (code: string): number => {
   if (isDefectError(code)) return 500
@@ -837,7 +840,11 @@ const readBody = async (req: IncomingMessage, maxBytes: number): Promise<Record<
   return value as Record<string, unknown>
 }
 
-export async function createKetServer(o: ServeOpts) {
+export function createKetServer(o: ServeOpts) {
+  return createHttpServer(o, process.env.KET_DEV === '1')
+}
+
+export async function createHttpServer(o: ServeOpts, development: boolean) {
   if (!o.adapter && !o.pool)
     throw new KetErr({ code: 'E_NO_DATABASE', message: 'createKetServer needs either an adapter or a pool' })
   if (o.pool && !o.resolveDatastore)
@@ -1005,6 +1012,10 @@ export async function createKetServer(o: ServeOpts) {
         }
         return json(res, ok ? 200 : 503, { ok })
       }
+      if (!development && url.pathname === HEALTH_PATH) {
+        route = HEALTH_PATH
+        return json(res, 200, { ok: true })
+      }
       if (devIslands && (await serveDevIslandAsset(devIslands, url.pathname, req, res))) {
         requestLog = undefined
         return
@@ -1086,8 +1097,10 @@ export async function createKetServer(o: ServeOpts) {
         }
       }
 
-      const matched = matchRoute(url.pathname)
-      if (matched) {
+      const frameworkPath = url.pathname.startsWith('/_ket/')
+      const introspectionPath = url.pathname === MANIFEST_PATH || url.pathname === AGENT_PATH
+      const matched = development || !introspectionPath ? matchRoute(url.pathname) : null
+      if (matched && (!frameworkPath || matched.path.startsWith('/_ket/'))) {
         route = matched.path
         const { handler, cors } = matched.value
         if (cors && applyCors(req, res, cors)) return
@@ -1102,13 +1115,23 @@ export async function createKetServer(o: ServeOpts) {
 
       // Framework endpoints name themselves: the paths are fixed, so there is no
       // identifier to leak and no cardinality to worry about.
-      if (url.pathname === '/_ket/manifest') {
+      if (development && url.pathname === MANIFEST_PATH) {
         route = url.pathname
         return json(res, 200, o.manifest)
       }
-      if (url.pathname === '/_ket/agent') {
+      if (development && url.pathname === AGENT_PATH) {
         route = url.pathname
         return json(res, 200, agentDescriptor(o.manifest))
+      }
+      if (development && url.pathname === HEALTH_PATH) {
+        route = HEALTH_PATH
+        const database = await withDb(url, req, async (adapter) => adapter.name)
+        return json(res, 200, {
+          ok: true,
+          database,
+          modules: o.manifest.order,
+          locales: Object.keys(o.manifest.messages ?? {}),
+        })
       }
       if (url.pathname === TOKENS_PATH) {
         route = url.pathname
@@ -1311,7 +1334,7 @@ export async function createKetServer(o: ServeOpts) {
         )
       }
 
-      if (o.theme) {
+      if (o.theme && !frameworkPath) {
         const theme = await resolveTheme(url, req)
         if (!theme) {
           res.writeHead(404, { 'content-type': 'text/plain' })

@@ -23,6 +23,10 @@ KetSuite, its design system, Flow and website clients are maintained and release
 
 Use [npm](https://www.npmjs.com/package/@ketvietlab/ketjs) and the [{{VERSION}} GitHub release](https://github.com/ketvietlab/ketjs/releases/tag/v{{VERSION}}) for the coordinated packages and release status.
 
+## 1.0 behavior changes
+
+- **HTTP diagnostics are development-only.** In production, `/_ket/agent` and `/_ket/manifest` return 404, and `/_ket/health` returns only `{ "ok": true }`. Use `ket agent` and `ket manifest` to inspect the workspace and use `/_ket/health/live` and `/_ket/health/ready` for platform probes. See [Framework diagnostics](/docs/http/#framework-diagnostics).
+
 <span id="current-release-0-8-2"></span>
 <span id="what-0-8-2-fixes"></span>
 
