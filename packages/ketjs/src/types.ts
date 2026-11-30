@@ -1013,6 +1013,10 @@ export type Adapter = {
   name: string
   /** True when this adapter is already bound to an open transaction. */
   readonly transaction?: boolean
+  /** Opaque identity of the open connection or pool, shared by its transaction adapters. */
+  readonly databaseIdentity?: object
+  /** On a scoped adapter, register a synchronous, non-throwing callback after a successful commit. */
+  afterCommit?(callback: () => void): void
   open(): Promise<void>
   close(): Promise<void>
   exec(sql: string): Promise<void>
