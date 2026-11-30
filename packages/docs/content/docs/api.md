@@ -326,8 +326,6 @@ implements KetJS's public `Adapter` contract; core does not import a PostgreSQL 
 A breaking change is one after which an application that composed, migrated and passed its tests needs
 a change of its own: a composition that is now refused, a public name or signature removed or changed, a
 documented behavior changed, an HTTP contract that accepts less or answers differently, or a persisted
-identifier — table, column, index, queue, cookie, digest — read or written differently. Before 1.0 a
-minor release (0.x to 0.x+1) may contain breaking changes and lists each one in
-[Upgrading](/ketjs/upgrading/); a patch release does not. A deprecated name keeps working for at least
-one minor release before it is removed, and its documentation says so. From 1.0, breaking changes wait
-for a major release.
+identifier (such as a table, column, index, queue, cookie, or digest) read or written differently. See the
+[support policy](/docs/support-policy/) for release compatibility, the deprecation window, and supported
+runtimes.

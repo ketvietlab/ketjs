@@ -59,8 +59,12 @@ you read in the pull request description. A change whose author cannot name the 
 | Presentation | `themes.md`, `menus-i18n.md`, `reports.md` |
 | Runtime services | `jobs.md`, `integrations.md`, `logging.md` |
 | Verify and deploy | `testing.md`, `deployment.md`, `benchmarks.md` |
-| Reference and evolution | `api.md`, `architecture-decisions.md`, `upgrading.md`, `release-notes.md`, `open-questions.md` |
+| Reference and evolution | `api.md`, `architecture-decisions.md`, `upgrading.md`, `release-notes.md`, `support-policy.md`, `open-questions.md` |
 | Working on KetJS itself, not a consumer | `contributing.md`, `releasing.md`, `module-installation-plan.md` |
+
+Use `support-policy.md` to check versioning and deprecations, supported Node.js and PostgreSQL versions,
+and the platform matrix. Follow [`SECURITY.md`](https://github.com/ketvietlab/ketjs/security/policy) for
+private vulnerability reporting.
 
 For a scaffolded app's `npm run dev`, use the **Development islands** contract in
 `quick-start.md`. A `browserOnly` path is used exclusively by browser code; shared

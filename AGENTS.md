@@ -60,8 +60,10 @@ in the same change.
   changes require content and diff checks, not a runtime build or test suite.
 - List commands, results, the deployment boundary, and anything not verified in the pull request
   description. After review changes or a rebase, re-run checks affected by those changes.
-- The full suite runs in CI on promotion from `integration` into `develop` and on release pull
-  requests into `master`. Keep that broad gate in CI; do not move it into routine local work.
+- On promotion from `integration` into `develop` and on `fix/release-*` pull requests into `master`,
+  the `tests` check requires the full Linux suite on Node.js 24 and 26 with PostgreSQL 17 and a macOS
+  development smoke check on Node.js 26. A pull request into `master` from any other branch or a fork
+  fails the `tests` check. Keep that broad gate in CI.
 
 ## Coordinated versions and audit evidence
 
