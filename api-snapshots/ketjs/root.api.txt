@@ -2252,6 +2252,15 @@ export type Reach = {
     unknown: string[];
 };
 
+## ReadinessOptions (type)
+export type ReadinessOptions = {
+    check: (context: {
+        adapter: Adapter | null;
+        signal: AbortSignal;
+    }) => boolean | Promise<boolean>;
+    timeoutMs?: number;
+};
+
 ## ReadonlySignal (type)
 export type ReadonlySignal<T> = {
     (): T;
@@ -2561,6 +2570,7 @@ export type ServeContext = {
 ## ServeSpec (type)
 export type ServeSpec = {
     shutdownGraceMs?: number;
+    readiness?: ReadinessOptions;
     pages?: PagesSpec;
     assets?: {
         prefix: string;
@@ -4075,6 +4085,7 @@ type HttpRoute = (url: URL, req: IncomingMessage, params: RouteParams) => Promis
 ### packages/ketjs/dist/server/http.d.ts — ServeOpts
 export type ServeOpts = {
     shutdownGraceMs?: number;
+    readiness?: ReadinessOptions;
     manifest: Manifest;
     adapter?: Adapter | null;
     pool?: AdapterPool;
