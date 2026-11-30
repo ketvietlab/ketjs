@@ -112,6 +112,10 @@ import { defineDeployment, defineModule, defineWorkspace } from '@ketvietlab/ket
 validation when starting their runtime. Workspace validation still covers every deployment in
 the declared workspace, including configured job queues.
 
+The built-in adapters prepare queue and idempotency tables on first use for each open
+database connection or pool. Transactions reuse that setup after it commits, while jobs
+and idempotency records still use the connection of the transaction that writes them.
+
 ## Generate API contracts
 
 `ket openapi --deployment NAME --out openapi/NAME.json` generates an OpenAPI 3.1 document from the compiled
