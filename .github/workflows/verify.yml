@@ -115,11 +115,16 @@ jobs:
   tests:
     name: tests
     needs: [quality, linux-tests, macos-smoke]
-    # Keep the required check and fail it if any part of the test gate fails or is cancelled.
-    if: always() && needs.quality.result != 'skipped'
+    # A skipped required check counts as passing, so run this job on every PR into master.
+    if: always() && (github.base_ref == 'master' || needs.quality.result != 'skipped')
     runs-on: ${{ vars.CI_RUNNER == 'self-hosted' && 'kv-ci' || 'ubuntu-24.04' }}
     timeout-minutes: 5
     steps:
+      - name: require a release branch into master
+        if: github.base_ref == 'master' && needs.quality.result == 'skipped'
+        run: |
+          echo '::error::Pull requests into master must come from a fix/release-* branch in this repository.'
+          exit 1
       - name: all test jobs passed
         env:
           LINUX_RESULT: ${{ needs.linux-tests.result }}

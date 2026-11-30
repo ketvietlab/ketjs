@@ -62,7 +62,8 @@ in the same change.
   description. After review changes or a rebase, re-run checks affected by those changes.
 - On promotion from `integration` into `develop` and on `fix/release-*` pull requests into `master`,
   the `tests` check requires the full Linux suite on Node.js 24 and 26 with PostgreSQL 17 and a macOS
-  development smoke check on Node.js 26. Keep that broad gate in CI.
+  development smoke check on Node.js 26. A pull request into `master` from any other branch or a fork
+  fails the `tests` check. Keep that broad gate in CI.
 
 ## Coordinated versions and audit evidence
 

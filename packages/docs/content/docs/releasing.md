@@ -115,6 +115,8 @@ Broad verification runs on promotion from `integration` into `develop` and `fix/
 into `master`. The `verify` workflow runs formatter, lint, build, dependency and type checks. Its `tests`
 check requires the full Linux framework suite on Node.js 24 and 26, each with a live PostgreSQL 17 service,
 and a macOS development smoke job on Node.js 26 that exercises the development CLI and native SQLite.
+Pull requests into `master` must come from a `fix/release-*` branch in this repository. The `tests` check
+fails for any other source branch or a fork.
 
 Publication also checks these release artifacts.
 
