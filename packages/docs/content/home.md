@@ -4,7 +4,7 @@ description: Evaluate KetJS, a TypeScript framework for composable modules, chec
 eyebrow: COMPOSE MORE. COUPLE LESS.
 headline: The fullstack framework
 accent: that fits together.
-command: npx -y @ketvietlab/ketjs@latest new my_app
+command: npx -y @ketvietlab/ketjs@{{VERSION}} new my_app
 choiceTitle: One contract across your application.
 choiceIntro: A router or a UI library solves one part of the stack. KetJS is useful when reusable business modules need their data, permissions, routes and background work to stay aligned.
 reasons:

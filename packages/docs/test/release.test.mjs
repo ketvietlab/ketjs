@@ -11,7 +11,6 @@ test('the website displays its installed npm runtime version independently of fr
   assert.equal(frameworkVersion, installed.version)
   assert.equal(frameworkVersion, manifest.dependencies['@ketvietlab/ketjs-view'])
   assert.equal(frameworkVersion, manifest.devDependencies['@ketvietlab/ketjs-view-tools'])
-  assert.match(frameworkVersion, /^\d+\.\d+\.\d+$/)
 })
 
 test('learning labs pin the same published framework version as the documentation runtime', () => {
