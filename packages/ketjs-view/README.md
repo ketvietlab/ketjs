@@ -5,6 +5,9 @@ runtime support, and persistent islands. It has no runtime dependencies.
 
 > ketjs-view 0.x is preview software. APIs may change before 1.0.
 
+Mirror, island stores, and form edit sessions are experimental and may change in a minor release.
+See the [compatibility policy](../docs/content/docs/api.md#compatibility-policy).
+
 ```bash
 # Run from: your-project
 npm install @ketvietlab/ketjs-view

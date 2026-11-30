@@ -146,7 +146,12 @@ deployment name and `--options FILE` for JSON metadata and security definitions.
 
 Documentation and source: [github.com/ketvietlab/ketjs](https://github.com/ketvietlab/ketjs)
 
+The `agentTools`, `agentDescriptor`, and `compositionSchema` exports are experimental. See the
+[compatibility policy](../docs/content/docs/api.md#compatibility-policy) for upgrade expectations.
+
 ## Transactional form actions
+
+`defineFormAction` and `FormActionInput` are experimental. They may change in a minor release.
 
 `defineFormAction(contract, { effects, handler })` declares an ordinary permission- and scope-checked
 function. It validates shared nested values, requires an idempotency key, and commits database writes

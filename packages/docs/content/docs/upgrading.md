@@ -82,6 +82,8 @@ These changes are planned for KetJS 1.0.
 | Function effects | An undeclared cross-module `read:` or `write:` effect now fails composition with `E_FN_EFFECT_NOT_DEPENDED`. Plain `ket check` and `ket check --strict` both fail. Strict mode also fails on `E_TOKEN_CONFLICT` warnings for different values set by unrelated modules. | Use `depends` for required modules and `optional` for soft integrations. Guard access to optional modules at runtime. |
 | Composition warnings | `CompositionWarning` now allows only `E_TOKEN_CONFLICT`. This narrows `Manifest.diagnostics`, `Diagnostics.warnings`, and the argument to `Diagnostics.warn()`. | Update code that matches other composition warning codes. Use your own diagnostic type or collection for application warnings. |
 | Removed exports | `registerFunctions`, `registerJobs`, and `_resetIdempotency` have been removed. | Delete their imports and calls. `compose()` binds function and job handlers to the manifest. Use a fresh test datastore for clean idempotency records. |
+| Removed type | `TypeParse` is no longer exported from `@ketvietlab/ketjs`. It described the return value of the internal field type parser. | Remove the import. Use the stable `ParsedType` to describe parsed field metadata. |
+| Experimental APIs | Mirror, island stores, form actions and edit sessions, and the agent capability descriptors carry `@experimental`. | Check upgrade notes before changing minor versions when you depend on these APIs. See the [compatibility policy](/docs/api/#compatibility-policy). |
 
 <span id="current-release-changes"></span>
 

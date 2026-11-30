@@ -7,7 +7,7 @@ order: 9
 
 ## Versioning from 1.0
 
-KetJS releases its framework packages together. From 1.0, the documented public API and behavior
+KetJS releases its framework packages together. From 1.0, stable public API and behavior contracts
 follow [Semantic Versioning 2.0.0](https://semver.org/), with the Node.js security-floor exception
 below.
 
@@ -19,9 +19,9 @@ below.
   [upgrade guide](/docs/upgrading/) records what applications need to change.
 
 The [public API compatibility guide](/docs/api/#compatibility-policy) describes the contracts covered,
-including documented behavior and persisted identifiers. During the 0.x preview, minor releases may
-make breaking changes and patch releases preserve compatibility. See [Upgrading KetJS](/docs/upgrading/)
-before changing a pinned version.
+including documented behavior and persisted identifiers, and the policy for `@experimental` exports.
+During the 0.x preview, minor releases may make breaking changes and patch releases preserve
+compatibility. See [Upgrading KetJS](/docs/upgrading/) before changing a pinned version.
 
 ## Supported runtimes
 
