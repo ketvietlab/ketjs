@@ -34,13 +34,17 @@ you read in the pull request description. A change whose author cannot name the 
   git show v0.6.2:packages/docs/content/docs/functions.md
   ```
 
-  https://ketjs.dev serves the latest published release, which may be ahead of the consumer.
+  https://ketjs.dev serves the deployed framework version, which may be a prerelease. npm `latest`
+  follows stable releases and `next` follows prereleases. Use the version installed in the consumer
+  to choose the matching documentation tag.
 - **Always read** for any change that writes data: `functions.md`, `data.md`, `models.md`, `authorization.md`.
 - **Always read** for any change to browser code (islands, client scripts, forms, behaviors):
   `rendering.md`, `view-effects-data.md`, `view-forms.md`, `form-actions.md`, `form-validation.md`,
   and, where the installed ketjs-view has them, `view-stores.md` and `view-mirror.md`.
 - **When the KetJS version changes:** read `upgrading.md` and `release-notes.md` for every version
-  between the old and the new one.
+  between the old and the new one. Use **Persisted format contracts** in `upgrading.md` when the
+  application needs existing migrations, sessions, durable jobs, idempotency records, or stream
+  cursors to remain readable.
 - If the task matches no row below, read `index.md` and `api.md` to find the page. Do not guess.
 
 | Area | Pages |
@@ -209,6 +213,14 @@ For a domain refusal that is not a conflict (a rule says no), write it one way:
 - Answer with the response helpers. `text()`, `bytes()` and `streamed()` refuse markup types (HTML, SVG,
   XML, every `+xml`). Markup goes through `raw(value, { type })`, and you escape every value yourself.
 - Build HTML through safe HTML. Never concatenate user data into markup.
+- KetJS sets frame protection and HTTPS-only HSTS by default. Its markup CSP gives each response a
+  new nonce, wires the island bootstrap automatically, and prevents caching with `no-store`. Use
+  `cspNonce(req)` for trusted app scripts. An explicit route CSP controls that response. When it uses
+  the KetJS nonce, the bootstrap and `no-store` still apply. When upgrading, check existing scripts,
+  frames, external resources and TLS proxy configuration against [HTTP security headers](https://ketjs.dev/docs/deployment/#http-security-headers).
+- Grant [cross-origin access](https://ketjs.dev/docs/http/#cross-origin-browser-access) only on the
+  route or HTTP binding that needs it. Use an exact origin allowlist when credentials are needed.
+  Session-authenticated binding writes still go through their same-origin CSRF check.
 
 ## 11. Browser state: every piece of state has one owner
 
@@ -258,9 +270,9 @@ Rules that hold in every case:
 
 - `defineModule` with `depends` for hard requirements and `optional` for soft integrations. Decide at
   run time whether an optional module is present (`ctx.manifest.models[...]`).
-- An effect on a module that is neither reachable nor optional is an error for jobs and enqueues, and a
-  `contract_warning` for function reads and writes until 1.0. Treat the warning as an error:
-  `ket check --strict` fails on it.
+- Composition rejects function and job effects outside the module itself, its transitive `depends`,
+  and its declared `optional` modules. `ket check` fails on those errors. Use `--strict` to fail on
+  token conflict warnings too. `compose()` binds handlers to its manifest.
 - Integration between modules (for example, a sale that raises an invoice) is a named wrapper exported
   by a bridge module and composed in the deployment. A reusable module does not import a private one.
 

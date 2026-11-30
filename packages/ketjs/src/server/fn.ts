@@ -6,7 +6,7 @@ import { createHash } from 'node:crypto'
 import { isDefectError, KetError } from '../kernel/errors.ts'
 import { functionHandler, hasBoundHandlers } from '../kernel/handlers.ts'
 import { createContext, globalScope, scopesByCompany } from './ctx.ts'
-import { createIdempotency, idempotencyStore } from './idem.ts'
+import { createIdempotency, ensureIdempotencySchema, idempotencyStore } from './idem.ts'
 import { FormActionRefusal } from './form-action.ts'
 import { FormValidationError } from './form.ts'
 import { project } from './project.ts'
@@ -16,7 +16,7 @@ import { parseDateTime } from '../data/time.ts'
 import { queueFor } from './queue.ts'
 import { notificationHub } from './notify.ts'
 import type { Logger } from './log/logger.ts'
-import type { Adapter, Ctx, FnSpec, KetModule, Manifest, WriteRecord } from '../types.ts'
+import type { Adapter, Ctx, FnSpec, Manifest, WriteRecord } from '../types.ts'
 
 export type CallResult = {
   ok: true
@@ -30,20 +30,6 @@ export function defineFn(spec: FnSpec): FnSpec {
   if (typeof spec.handler !== 'function')
     throw new KetError({ code: 'E_FN_NO_HANDLER', message: 'defineFn() requires a handler' })
   return spec
-}
-
-/**
- * The qualified function handlers declared by `modules`.
- *
- * @deprecated `compose()` binds handlers to the manifest it returns, and `callFn`
- * executes the handler bound to its `manifest` option. This returns a new map and
- * no longer changes which handler any call executes.
- */
-export function registerFunctions(modules: KetModule[]): Map<string, FnSpec> {
-  const functions = new Map<string, FnSpec>()
-  for (const m of modules)
-    for (const [name, def] of Object.entries(m.functions)) functions.set(`${m.name}.${name}`, def)
-  return functions
 }
 
 const JS_OF: Record<string, string> = {
@@ -127,24 +113,7 @@ export function validateInput(fnKey: string, manifest: Manifest, args: Record<st
 // Idempotency records are durable and shared between instances: a process-local
 // Map loses them on restart and is invisible to a second instance, which makes the
 // guarantee false exactly when it matters.
-type Idem = Awaited<ReturnType<typeof createIdempotency>>
-const stores = new WeakMap<Adapter, Promise<Idem>>()
-const idemFor = (adapter: Adapter): Promise<Idem> => {
-  let p = stores.get(adapter)
-  if (!p) {
-    p = createIdempotency(adapter)
-    stores.set(adapter, p)
-  }
-  return p
-}
-
-/**
- * @deprecated Does nothing and is removed in 1.0. Idempotency records are rows in
- * the deployment's database, so a fresh test database already starts without any.
- */
-export const _resetIdempotency = (): void => {
-  /* records are durable; nothing to clear */
-}
+type Idem = ReturnType<typeof idempotencyStore>
 
 const canonical = (value: unknown): string => {
   if (value === null || typeof value !== 'object') return JSON.stringify(value)
@@ -304,9 +273,7 @@ async function runFn(fnKey: string, args: Record<string, unknown>, o: CallOption
   if (dryRun && !meta.dryRun)
     throw new KetError({ code: 'E_NO_DRY_RUN', message: `"${fnKey}" does not support dry-run` })
 
-  // Create system queue tables on the root adapter before user code can enter a
-  // transaction. Lazy DDL inside a rolled-back transaction would otherwise leave
-  // an in-memory "initialized" marker pointing at a table that no longer exists.
+  // Prepare the system queue before user code enters its business transaction.
   if (Object.keys(o.manifest.jobs).length) await queueFor(o.adapter)
 
   // A dry-run is a preview, not an execution. It neither claims nor completes the
@@ -317,7 +284,7 @@ async function runFn(fnKey: string, args: Record<string, unknown>, o: CallOption
   let idem: Idem | null = null
 
   if (def.transactional) {
-    await idemFor(o.adapter)
+    await ensureIdempotencySchema(o.adapter)
     const notices: Array<[string, string]> = []
     try {
       const result = await o.adapter.tx(async (adapter) => {
@@ -367,7 +334,7 @@ async function runFn(fnKey: string, args: Record<string, unknown>, o: CallOption
   }
 
   if (idemKey) {
-    idem = await idemFor(o.adapter)
+    idem = await createIdempotency(o.adapter)
     // Claim the key before doing any work. Losing the race means another caller is
     // either mid-flight or already finished, and both are answered from the record.
     const claimed = await idem.claim(idemKey, fnKey, 5 * 60_000, idemDigest)

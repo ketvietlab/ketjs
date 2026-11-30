@@ -30,6 +30,8 @@ export type RouteEntry =
       through?: string
       /** Machine-readable HTTP contract used by facades such as channel_api. */
       contract?: HttpRouteContract
+      /** Cross-origin browser access for this route. */
+      cors?: CorsPolicy
       /**
        * A server function published at this path. Only `httpRoutes()` produces it:
        * composition derives the contract from the function signature, so a route
@@ -42,6 +44,18 @@ export type RouteEntry =
 export type JsonSchema = Record<string, unknown>
 
 export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
+
+/** A route's explicit CORS allowlist. All lists contain HTTP wire values. */
+export type CorsPolicy = {
+  origins: readonly string[]
+  /** Uppercase HTTP methods. Defaults to the operation's method for a binding and GET for a route. */
+  methods?: readonly string[]
+  /** Request headers allowed in preflight. Names are case-insensitive. */
+  headers?: readonly string[]
+  credentials?: boolean
+  /** Answer browser preflight automatically. Defaults to true. */
+  preflight?: boolean
+}
 
 /**
  * Who may reach a function binding. `required` means the deployment's own identity
@@ -840,6 +854,7 @@ export type Manifest = {
       anonymous: boolean
       through?: string
       contract?: HttpRouteContract
+      cors?: CorsPolicy
       /** Present when the route publishes a server function through `httpRoutes()`. */
       binding?: HttpBindingMeta
       make: (ctx: import('./server/boot.ts').ServeContext) => import('./server/boot.ts').Route
@@ -854,12 +869,8 @@ export type Manifest = {
    * manifest built by hand, where it is read from the models' scopes.
    */
   companies?: boolean
-  /**
-   * Contract problems composition reported without failing, such as an effect
-   * outside the module's depends (an error from 1.0) or two unrelated modules
-   * setting one token.
-   */
-  diagnostics?: Diagnostic[]
+  /** Nonfatal composition findings for conflicting token values from unrelated modules. */
+  diagnostics?: CompositionWarning[]
 }
 
 export type Diagnostic = {
@@ -869,6 +880,8 @@ export type Diagnostic = {
   hint?: string | null
   at?: string | null
 }
+
+export type CompositionWarning = Diagnostic & { code: 'E_TOKEN_CONFLICT' }
 
 /**
  * One entry of a call's write log: a row write, or a durable job the call
@@ -1015,6 +1028,10 @@ export type Adapter = {
   name: string
   /** True when this adapter is already bound to an open transaction. */
   readonly transaction?: boolean
+  /** Opaque identity of the open connection or pool, shared by its transaction adapters. */
+  readonly databaseIdentity?: object
+  /** On a scoped adapter, register a synchronous, non-throwing callback after a successful commit. */
+  afterCommit?(callback: () => void): void
   open(): Promise<void>
   close(): Promise<void>
   exec(sql: string): Promise<void>

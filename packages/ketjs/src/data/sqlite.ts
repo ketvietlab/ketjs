@@ -163,6 +163,7 @@ const encodeDecimalAverageState = (state: DecimalAverageState): string =>
 
 export function sqliteAdapter(path = ':memory:'): Adapter {
   let db: DatabaseSync | null = null
+  let databaseIdentity: object | undefined
   // node:sqlite has one synchronous connection. Promise-shaped adapter methods can
   // still interleave while a transaction body awaits, so every root operation joins
   // this queue. The adapter handed to tx() bypasses it on purpose: those calls are
@@ -219,8 +220,9 @@ export function sqliteAdapter(path = ':memory:'): Adapter {
     return tables
   }
 
-  const scopedTransactionAdapter = (): { adapter: Adapter; deactivate: () => void } => {
+  const scopedTransactionAdapter = () => {
     let active = true
+    const afterCommit: Array<() => void> = []
     const within = <T>(work: () => T): T => {
       if (!active) throw new Error('transaction-scoped adapter used after its transaction ended')
       return work()
@@ -229,6 +231,10 @@ export function sqliteAdapter(path = ':memory:'): Adapter {
       adapter: {
         name: 'sqlite',
         transaction: true,
+        databaseIdentity,
+        afterCommit(callback) {
+          within(() => afterCommit.push(callback))
+        },
         async open() {
           throw new Error('a transaction-scoped adapter is already open')
         },
@@ -252,15 +258,19 @@ export function sqliteAdapter(path = ':memory:'): Adapter {
         async introspect() {
           return within(introspectDirect)
         },
-      },
+      } satisfies Adapter,
       deactivate: () => {
         active = false
       },
+      afterCommit,
     }
   }
 
   const a: Adapter = {
     name: 'sqlite',
+    get databaseIdentity() {
+      return databaseIdentity
+    },
     async open() {
       await serialize(() => {
         db = new DatabaseSync(path)
@@ -348,12 +358,14 @@ export function sqliteAdapter(path = ':memory:'): Adapter {
         })
         db.exec('PRAGMA journal_mode = WAL')
         db.exec('PRAGMA foreign_keys = ON')
+        databaseIdentity = {}
       })
     },
     async close() {
       await serialize(() => {
         db?.close()
         db = null
+        databaseIdentity = undefined
       })
     },
     async exec(sql) {
@@ -365,20 +377,18 @@ export function sqliteAdapter(path = ':memory:'): Adapter {
     async run(sql, params = []) {
       return serialize(() => runDirect(sql, params))
     },
-    async tx(fn) {
+    async tx<T>(fn: (tx: Adapter) => Promise<T>) {
       return serialize(async () => {
         const connection = need()
+        const scoped = scopedTransactionAdapter()
         let began = false
-        let deactivate = () => {}
+        let result: T
         const marker = { active: true }
         try {
           connection.exec('BEGIN')
           began = true
-          const scoped = scopedTransactionAdapter()
-          deactivate = scoped.deactivate
-          const result = await transactionContext.run(marker, () => fn(scoped.adapter))
+          result = await transactionContext.run(marker, () => fn(scoped.adapter))
           connection.exec('COMMIT')
-          return result
         } catch (error) {
           if (began) {
             try {
@@ -390,8 +400,10 @@ export function sqliteAdapter(path = ':memory:'): Adapter {
           throw error
         } finally {
           marker.active = false
-          deactivate()
+          scoped.deactivate()
         }
+        for (const callback of scoped.afterCommit) callback()
+        return result
       })
     },
     quoteIdent,

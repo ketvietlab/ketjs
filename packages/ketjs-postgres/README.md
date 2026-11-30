@@ -22,4 +22,8 @@ PostgreSQL boundary.
 PostgreSQL 17 is supported and tested against a live server in the framework verification gate. See the
 [support policy](https://ketjs.dev/docs/support-policy/) for the runtime and platform matrix.
 
+Queue and idempotency schema setup uses a transaction-scoped advisory lock to serialize
+first use across replicas. Once the setup commits, subsequent transactions on the same
+pool skip the lock and schema introspection.
+
 Documentation and source: [github.com/ketvietlab/ketjs](https://github.com/ketvietlab/ketjs)

@@ -6,6 +6,7 @@ import { randomUUID } from 'node:crypto'
 import { KetError } from '../kernel/errors.ts'
 import { isDateText, parseType } from '../kernel/types.ts'
 import type { Adapter, JobEnqueueOptions, JobEnqueueResult, Manifest, Row, Scope } from '../types.ts'
+import { oncePerDatabase } from './system-schema.ts'
 
 export const JOB_CHANNEL = 'ket_job_ready'
 
@@ -258,60 +259,40 @@ export function validateJobInput(job: string, manifest: Manifest, args: Record<s
     })
 }
 
-const initialized = new WeakMap<Adapter, Promise<void>>()
-
-async function ensureSchema(adapter: Adapter): Promise<void> {
-  let ready = initialized.get(adapter)
-  if (!ready) {
-    ready = (async () => {
-      const initialize = async (target: Adapter): Promise<void> => {
-        // Every PostgreSQL replica takes the same transaction-scoped lock before it
-        // inspects or renames the legacy table. The lock and DDL share one reserved
-        // connection, so two pods cannot both decide they own the migration.
-        if (target.name === 'postgres') await target.all('SELECT pg_advisory_xact_lock(1262835793)')
-        const before = await target.introspect()
-        let migrateLegacy = false
-        if (before.ket_job && !before.ket_job.job) {
-          if (before.ket_job_legacy)
-            throw new Error(
-              'legacy ket_job and ket_job_legacy both exist; finish the queue migration manually',
-            )
-          await target.exec('ALTER TABLE ket_job RENAME TO ket_job_legacy')
-          migrateLegacy = true
-        }
-        await target.exec(target.name === 'postgres' ? DDL_POSTGRES : DDL_SQLITE)
-        if (before.ket_job?.job && !before.ket_job.branch)
-          await target.exec('ALTER TABLE ket_job ADD COLUMN branch TEXT')
-        await target.exec(INDEX_DDL)
-        if (migrateLegacy) {
-          // V1 used queue as both routing key and operation name. Preserve its rows
-          // under stable string ids; workers will execute a still-declared qualified
-          // name or safely discard one whose code no longer exists.
-          await target.exec(`INSERT INTO ket_job
-          (id, job, queue, args, state, priority, attempt, max_attempts, scheduled_at,
-           completed_at, errors, inserted_at, updated_at)
-          SELECT 'legacy-' || CAST(id AS TEXT), queue, queue, COALESCE(payload, '{}'),
-            CASE state
-              WHEN 'ready' THEN 'available'
-              WHEN 'claimed' THEN 'retryable'
-              WHEN 'done' THEN 'completed'
-              ELSE 'retryable'
-            END,
-            0, attempts, 20, created_at,
-            CASE WHEN state = 'done' THEN created_at ELSE NULL END,
-            '[]', created_at, created_at
-          FROM ket_job_legacy WHERE true
-          ON CONFLICT DO NOTHING`)
-        }
-      }
-      if (adapter.transaction) await initialize(adapter)
-      else await adapter.tx(initialize)
-    })()
-    initialized.set(adapter, ready)
-    ready.catch(() => initialized.delete(adapter))
+const ensureSchema = oncePerDatabase(async (target) => {
+  const before = await target.introspect()
+  let migrateLegacy = false
+  if (before.ket_job && !before.ket_job.job) {
+    if (before.ket_job_legacy)
+      throw new Error('legacy ket_job and ket_job_legacy both exist; finish the queue migration manually')
+    await target.exec('ALTER TABLE ket_job RENAME TO ket_job_legacy')
+    migrateLegacy = true
   }
-  return ready
-}
+  await target.exec(target.name === 'postgres' ? DDL_POSTGRES : DDL_SQLITE)
+  if (before.ket_job?.job && !before.ket_job.branch)
+    await target.exec('ALTER TABLE ket_job ADD COLUMN branch TEXT')
+  await target.exec(INDEX_DDL)
+  if (migrateLegacy) {
+    // V1 used queue as both routing key and operation name. Preserve its rows
+    // under stable string ids; workers will execute a still-declared qualified
+    // name or safely discard one whose code no longer exists.
+    await target.exec(`INSERT INTO ket_job
+    (id, job, queue, args, state, priority, attempt, max_attempts, scheduled_at,
+     completed_at, errors, inserted_at, updated_at)
+    SELECT 'legacy-' || CAST(id AS TEXT), queue, queue, COALESCE(payload, '{}'),
+      CASE state
+        WHEN 'ready' THEN 'available'
+        WHEN 'claimed' THEN 'retryable'
+        WHEN 'done' THEN 'completed'
+        ELSE 'retryable'
+      END,
+      0, attempts, 20, created_at,
+      CASE WHEN state = 'done' THEN created_at ELSE NULL END,
+      '[]', created_at, created_at
+    FROM ket_job_legacy WHERE true
+    ON CONFLICT DO NOTHING`)
+  }
+})
 
 const workerGuard = (pg: boolean, parameter: number, workerId?: string | null) => {
   if (workerId === undefined) return { sql: '', params: [] }
@@ -324,6 +305,10 @@ export async function createQueue(
   options: { now?: () => Date; notify?: boolean } = {},
 ): Promise<Queue> {
   await ensureSchema(adapter)
+  return queueOn(adapter, options)
+}
+
+function queueOn(adapter: Adapter, options: { now?: () => Date; notify?: boolean }): Queue {
   const now = options.now ?? (() => new Date())
   const pg = adapter.name === 'postgres'
   const p = (n: number) => (pg ? `$${n}` : '?')
@@ -643,12 +628,13 @@ export async function createQueue(
   return queue
 }
 
-const cache = new WeakMap<Adapter, Promise<Queue>>()
+const cache = new WeakMap<Adapter, Queue>()
 
-export function queueFor(adapter: Adapter): Promise<Queue> {
+export async function queueFor(adapter: Adapter): Promise<Queue> {
+  await ensureSchema(adapter)
   let queue = cache.get(adapter)
   if (!queue) {
-    queue = createQueue(adapter)
+    queue = queueOn(adapter, {})
     cache.set(adapter, queue)
   }
   return queue

@@ -42,6 +42,9 @@ start a build, so keep it out of source and recreate the hook if it leaks.
 Edit the root `VERSION` file only. It is the authoritative version for the five framework packages,
 scaffolds, documentation runtime and learning labs. Manifests, npm locks and the browser-safe docs constant
 are generated mirrors. The checker rejects drift rather than silently repairing it in CI.
+Use a SemVer prerelease suffix for a release candidate, for example `1.0.0-rc.1`. Stable and prerelease
+versions use the same exact pins, `Version-Reason` trailer and `CHANGE_LOG` evidence. The framework
+version and the `NODE_ENGINES` requirement are independent.
 
 ```bash
 # Run from: /path/to/ketjs
@@ -161,7 +164,8 @@ No publish command is part of either local script.
    `develop` before the release is retried.
 3. Merge the release pull request into `master`. The resulting `master` commit is the immutable KetJS source
    used by downstream applications; `develop` must never be used as a production dependency pin.
-4. Create and publish GitHub release `v{{VERSION}}` at that exact `master` commit.
+4. Create and publish GitHub release `v{{VERSION}}` at that exact `master` commit. For a version with a
+   prerelease suffix, select **Set as a pre-release** before publishing the GitHub release.
 5. Approve the protected `npm` environment when prompted.
 6. Confirm all five packages and provenance attestations on npm.
    The workflow repeats docs/lab/download verification against the public registry after publishing, then
@@ -183,7 +187,14 @@ npm test
 ```
 
 The workflow also supports manual dispatch for an existing tag. It refuses a tag that does not exactly match
-the coordinated package version.
+the coordinated package version. Both entry points require a published GitHub release whose prerelease
+flag matches `VERSION`.
+
+Prereleases publish all five packages to npm under `next`, leaving the stable `latest` tag in place.
+Verify both dist-tags after publishing. Consumers can opt in with `@next` or pin the exact prerelease
+version across their KetJS dependencies. Stable releases continue to use npm's default `latest` tag.
+The documentation and learning downloads follow the coordinated version deployed from `master`, which
+can be a prerelease.
 
 ## Failure and recovery
 

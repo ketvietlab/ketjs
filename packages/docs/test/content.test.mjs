@@ -17,6 +17,24 @@ test('VERSION expands metadata, code and release links before Markdown parsing',
   assert.ok(page.text.includes(`@ketvietlab/ketjs@${frameworkVersion}`))
   assert.ok(!page.html.includes('{{VERSION}}'))
 })
+test('scaffold commands use the version displayed by the documentation site', () => {
+  const pages = readContent(fileURLToPath(new URL('..', import.meta.url)))
+  const routes = {
+    '/': '@ketvietlab/ketjs',
+    '/docs/quick-start/': '@ketvietlab/ketjs',
+    '/docs/cli-config/': '@ketvietlab/ketjs',
+    '/docs/view-static-sites/': '@ketvietlab/view',
+    '/examples/notes/': '@ketvietlab/ketjs',
+    '/examples/static-site/': '@ketvietlab/view',
+  }
+  for (const [route, packageName] of Object.entries(routes)) {
+    const page = pages.find((entry) => entry.route === route)
+    assert.ok(page, route)
+    const content = route === '/' ? page.metadata.command : page.text
+    assert.ok(content.includes(`${packageName}@${frameworkVersion}`), route)
+    assert.ok(!content.includes(`${packageName}@latest`), route)
+  }
+})
 test('Markdown removes executable markup and unsafe links while preserving code examples', () => {
   const page = parseContent(
     markdown('<script>alert(1)</script>\n\n[bad](javascript:alert(1))\n\n```ts\nconst value = 1\n```'),

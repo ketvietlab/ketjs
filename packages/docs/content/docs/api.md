@@ -61,7 +61,6 @@ Permission types include `ModulePermissionsDef`, `PermissionBundleDef`, `Permiss
 | API | Purpose |
 | --- | --- |
 | `defineFn`, `callFn` | Declare effect-checked functions and execute the handler bound to the given composed manifest. |
-| `registerFunctions`, `registerJobs` | Deprecated. Return a module handler map; `compose()` binds handlers to its manifest, so registration no longer selects what runs. |
 | `enforcePolicy` | Apply one stable domain policy decision and emit sanitized denial evidence. |
 | `project` | Apply output projection rules. |
 | `defineJob` | Declare durable job handlers. |
@@ -73,6 +72,7 @@ Permission types include `ModulePermissionsDef`, `PermissionBundleDef`, `Permiss
 | `NAVIGATION_HEADER`, `NAVIGATION_VERSION`, `NAVIGATION_TYPE` | Fragment navigation protocol constants. |
 | `json`, `text`, `bytes`, `streamed`, `raw` | Create typed non-page response bodies. |
 | `withHeaders` | Add headers without discarding a response body's type. |
+| `cspNonce` | Read the current request's nonce for a trusted script element under the default CSP. |
 | `multipart` | Parse bounded multipart input. |
 | `assertForm`, `invalidForm`, `FormValidationError` | Enforce form schemas and produce structured HTTP 422 failures. |
 | `issuesFromFieldErrors` | Bridge changeset field errors into the shared validation issue contract. |
@@ -84,12 +84,13 @@ Permission types include `ModulePermissionsDef`, `PermissionBundleDef`, `Permiss
 | `websocket` | A route answer that upgrades the request after the route's own checks ran. |
 | `readConfig`, `sqliteStore` | Read runtime configuration from the environment, and the default single-database opener. |
 | `defineFormAction` | Declare a server function from a `@ketvietlab/ketjs-view` form contract, with atomic receipt semantics. |
-| `_resetIdempotency` | Deprecated and removed in 1.0. Does nothing: idempotency records are rows in the test database. |
 
 Related types include `Fn`, `FnContext`, `CallResult`, `Effect`, `PolicyDecision`,
 `PolicyDenialEvidence`, `Job`, `JobContext`, `ServeSpec`,
 `ServeContext`, `BootedDeployment`, `BootedRuntime`, `BootedWorker`, `Route`, `RouteParams`, `ResponseBody`, and
-`RouteResult`. `FnReturns`, `HttpRouteGroup`, `HttpEndpoint`, `HttpBindingSpec`, `HttpBindingMeta`,
+`RouteResult`. `SecurityHeaders`, `HttpRouteEntry` and `CorsPolicy` describe the [HTTP security
+options](/docs/deployment/#http-security-headers) and [cross-origin route policies](/docs/http/#cross-origin-browser-access).
+`FnReturns`, `HttpRouteGroup`, `HttpEndpoint`, `HttpBindingSpec`, `HttpBindingMeta`,
 `HttpRouteContract`, `HttpContractEntry`, and `HttpOpenApiOptions` describe HTTP bindings and contracts. `ReportDef` and `ComposedReport` describe business-owned print declarations in the manifest.
 
 ### Sessions, streams, queues, and integration effects

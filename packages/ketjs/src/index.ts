@@ -21,6 +21,7 @@ export type {
   ComposedContentType,
   ComposedTaxonomy,
   RouteEntry,
+  CorsPolicy,
   HttpRouteContract,
   HttpMethod,
   HttpBindingAuth,
@@ -98,7 +99,7 @@ export type {
 export { KetError, Diagnostics, isDefectError } from './kernel/errors.ts'
 export { isDateText } from './kernel/types.ts'
 
-export { defineFn, callFn, registerFunctions, _resetIdempotency } from './server/fn.ts'
+export { defineFn, callFn } from './server/fn.ts'
 export { enforcePolicy } from './server/policy.ts'
 export type { PolicyDecision, PolicyDenialEvidence } from './server/policy.ts'
 export { project } from './server/project.ts'
@@ -108,6 +109,9 @@ export { isSameOriginRequest, createClientAddressResolver } from './server/reque
 export { httpContracts, httpOpenApiDocument } from './kernel/openapi.ts'
 export type { HttpContractEntry, HttpOpenApiOptions } from './kernel/openapi.ts'
 export { createKetServer, statusForError, wantsHtml } from './server/http.ts'
+export type { HttpRouteEntry } from './server/http.ts'
+export { cspNonce } from './server/http-security.ts'
+export type { SecurityHeaders } from './server/http-security.ts'
 export { hashPassword, verifyPassword } from './server/password.ts'
 export { bootDeployment, serveDeployment } from './server/boot.ts'
 export type {
@@ -127,7 +131,7 @@ export { bootRuntime } from './server/runtime.ts'
 export type { BootedRuntime } from './server/runtime.ts'
 export { bootWorker, serveWorker } from './server/worker.ts'
 export type { BootedWorker, WorkerLog } from './server/worker.ts'
-export { defineJob, registerJobs } from './server/jobs.ts'
+export { defineJob } from './server/jobs.ts'
 export type { RouteParams } from './kernel/routes.ts'
 export {
   page,

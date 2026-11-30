@@ -94,6 +94,9 @@ an ingress; otherwise all clients behind that ingress share a peer rate window. 
 and wildcard trust are not accepted. The edge must append or replace forwarding headers and the
 application listener must be reachable only through that edge. See the generated deployment guide.
 
+When updating a deployment with an existing datastore, follow the
+[persisted format contracts](https://ketjs.dev/docs/upgrading/#persisted-format-contracts).
+
 ## Install in an existing project
 
 ```bash
@@ -112,9 +115,24 @@ import { defineDeployment, defineModule, defineWorkspace } from '@ketvietlab/ket
 validation when starting their runtime. Workspace validation still covers every deployment in
 the declared workspace, including configured job queues.
 
+Function and job effects are limited to the declaring module, its transitive `depends`, and its
+declared `optional` modules. `ket check` fails on composition errors. Use `ket check --strict`
+to fail on token conflict warnings too. `compose()` binds function and job handlers to the manifest.
+
 `ket serve` listens on `127.0.0.1` by default. Set `HOST=0.0.0.0` to listen on all IPv4 interfaces.
 The server returned by `await createKetServer(...)` accepts `listen(port, host)`. The optional
 `host` is passed to Node. Pass `0` as the port to let Node select an ephemeral port.
+
+KetJS supplies default frame protection and an HTTPS-only HSTS header. Its markup CSP uses a
+new nonce for each response, including island bootstraps. Use `cspNonce(req)` for trusted
+application scripts and configure `serve.securityHeaders` for TLS termination or directive
+overrides. CORS is opt-in on individual routes and `httpRoutes()` bindings. See the
+[deployment guide](https://ketjs.dev/docs/deployment/#http-security-headers) and
+[HTTP guide](https://ketjs.dev/docs/http/#cross-origin-browser-access) for policies and upgrade steps.
+
+The built-in adapters prepare queue and idempotency tables on first use for each open
+database connection or pool. Transactions reuse that setup after it commits, while jobs
+and idempotency records still use the connection of the transaction that writes them.
 
 ## Generate API contracts
 
