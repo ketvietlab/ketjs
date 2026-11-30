@@ -7,14 +7,19 @@ The PostgreSQL datastore adapter for KetJS.
 Install the adapter and its optional peer driver:
 
 ```bash
+# Run from: /path/to/app
 npm install @ketvietlab/ketjs-postgres postgres
 ```
 
 ```ts
+// File: src/database.ts
 import { postgresAdapter } from '@ketvietlab/ketjs-postgres'
 ```
 
 The core `@ketvietlab/ketjs` package remains independent of database drivers; this package is the explicit
 PostgreSQL boundary.
+
+PostgreSQL 17 is supported and tested against a live server in the framework verification gate. See the
+[support policy](https://ketjs.dev/docs/support-policy/) for the runtime and platform matrix.
 
 Documentation and source: [github.com/ketvietlab/ketjs](https://github.com/ketvietlab/ketjs)
