@@ -15,7 +15,7 @@ The current coordinated release is `{{VERSION}}`. Use the same exact version for
 application needs. KetSuite and its design system have their own release process.
 
 KetJS `{{VERSION}}` requires Node.js 24.22.3 or later on 24.x, or 26.13.1 or later.
-Update development, CI and production images before upgrading. See [Changes in {{VERSION}}](#changes-in-0-9-0)
+Update development, CI and production images before upgrading. See [Changes in {{VERSION}}](#current-release-changes)
 for the affected contracts.
 
 The 0.8.0 release added opt-in Mirror and island stores without changing application data schemas.
@@ -70,6 +70,8 @@ projection. Review [HTTP contracts and OpenAPI](/docs/openapi/) before exposing 
 Server-rendered islands must be hydrated by the same ketjs-view version and JSX build that rendered
 them, so deploy the server and client bundles of a view upgrade together. Read the remaining
 compatibility checks before upgrading an existing datastore.
+
+<span id="current-release-changes"></span>
 
 ## Changes in {{VERSION}}
 

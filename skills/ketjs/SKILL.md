@@ -34,7 +34,9 @@ you read in the pull request description. A change whose author cannot name the 
   git show v0.6.2:packages/docs/content/docs/functions.md
   ```
 
-  https://ketjs.dev serves the latest published release, which may be ahead of the consumer.
+  https://ketjs.dev serves the deployed framework version, which may be a prerelease. npm `latest`
+  follows stable releases and `next` follows prereleases. Use the version installed in the consumer
+  to choose the matching documentation tag.
 - **Always read** for any change that writes data: `functions.md`, `data.md`, `models.md`, `authorization.md`.
 - **Always read** for any change to browser code (islands, client scripts, forms, behaviors):
   `rendering.md`, `view-effects-data.md`, `view-forms.md`, `form-actions.md`, `form-validation.md`,
