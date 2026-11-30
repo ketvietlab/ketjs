@@ -116,6 +116,10 @@ Function and job effects are limited to the declaring module, its transitive `de
 declared `optional` modules. `ket check` fails on composition errors. Use `ket check --strict`
 to fail on token conflict warnings too. `compose()` binds function and job handlers to the manifest.
 
+`ket serve` listens on `127.0.0.1` by default. Set `HOST=0.0.0.0` to listen on all IPv4 interfaces.
+The server returned by `await createKetServer(...)` accepts `listen(port, host)`. The optional
+`host` is passed to Node. Pass `0` as the port to let Node select an ephemeral port.
+
 ## Generate API contracts
 
 `ket openapi --deployment NAME --out openapi/NAME.json` generates an OpenAPI 3.1 document from the compiled

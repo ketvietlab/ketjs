@@ -73,6 +73,9 @@ ket serve --deployment erp --workspace dist/ket.workspace.js
 ket worker --deployment erp --workspace dist/ket.workspace.js
 ```
 
+`ket serve` binds to `127.0.0.1` by default. For a container or pod that needs to accept traffic
+from outside its network namespace, set `HOST=0.0.0.0` to listen on all IPv4 interfaces.
+
 Scale HTTP replicas for request load. Scale worker replicas for queue throughput; each replica still follows
 the per-queue concurrency declared by `worker.queues`. Database leases make claims durable across crashes.
 

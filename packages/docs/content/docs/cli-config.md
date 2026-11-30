@@ -164,7 +164,7 @@ an OpenAPI generator (`npm run openapi`), TypeScript build, and development watc
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
-| `HOST` | `127.0.0.1` | HTTP bind address. |
+| `HOST` | `127.0.0.1` | HTTP bind address. The default listens on loopback only. Set `HOST=0.0.0.0` to listen on all IPv4 interfaces. |
 | `PORT` | `3000` | HTTP port. `0` selects an ephemeral port. |
 | `DATABASE_URL` | unset | Non-SQLite connection value interpreted by the deployment's `openStore`. |
 | `KET_SQLITE` | `.ket/deployment.db` | SQLite file when no external datastore is configured. |
