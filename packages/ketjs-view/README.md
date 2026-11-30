@@ -4,7 +4,7 @@ The browser-safe view layer used by KetJS: signals, surgical DOM updates, SSR, h
 runtime support, and persistent islands. It has no runtime dependencies.
 
 > **ketjs-view 1.0 release candidate.** Pin the exact candidate version and rebuild the server
-> and browser bundles together. See the [1.0 upgrade guide](../docs/content/docs/upgrading.md#changes-in-1-0).
+> and browser bundles together. See the [1.0 upgrade guide](../docs/content/docs/upgrading.md#current-release-changes).
 
 Mirror, island stores, and form edit sessions are experimental and may change in a minor release.
 See the [compatibility policy](../docs/content/docs/api.md#compatibility-policy).

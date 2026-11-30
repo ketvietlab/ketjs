@@ -5,7 +5,7 @@ migrations, typed functions, jobs, themes, fragment navigation, and persistent i
 required application-server dependency.
 
 > **KetJS 1.0 release candidate.** Pin the exact candidate version and review the
-> [1.0 upgrade guide](../docs/content/docs/upgrading.md#changes-in-1-0) before upgrading a deployment.
+> [1.0 upgrade guide](../docs/content/docs/upgrading.md#current-release-changes) before upgrading a deployment.
 
 Fragment navigation preserves a requested URL anchor when Fetch returns the same destination
 without its fragment. History, anchor focus and `ket:navigation-complete` use that complete URL.

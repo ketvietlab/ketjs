@@ -18,7 +18,7 @@ change has a commit with a `Version-Reason` trailer and executable documentation
 
 > [!NOTE]
 > **KetJS 1.0 release candidate.** Pin the same exact candidate version across the framework
-> packages you use. Review the [1.0 upgrade guide](packages/docs/content/docs/upgrading.md#changes-in-1-0)
+> packages you use. Review the [1.0 upgrade guide](packages/docs/content/docs/upgrading.md#current-release-changes)
 > and rehearse the application and datastore upgrade in staging before rolling it out.
 
 ## Compose your application from modules
