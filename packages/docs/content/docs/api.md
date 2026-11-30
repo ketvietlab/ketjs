@@ -61,7 +61,6 @@ Permission types include `ModulePermissionsDef`, `PermissionBundleDef`, `Permiss
 | API | Purpose |
 | --- | --- |
 | `defineFn`, `callFn` | Declare effect-checked functions and execute the handler bound to the given composed manifest. |
-| `registerFunctions`, `registerJobs` | Deprecated. Return a module handler map; `compose()` binds handlers to its manifest, so registration no longer selects what runs. |
 | `enforcePolicy` | Apply one stable domain policy decision and emit sanitized denial evidence. |
 | `project` | Apply output projection rules. |
 | `defineJob` | Declare durable job handlers. |
@@ -84,7 +83,6 @@ Permission types include `ModulePermissionsDef`, `PermissionBundleDef`, `Permiss
 | `websocket` | A route answer that upgrades the request after the route's own checks ran. |
 | `readConfig`, `sqliteStore` | Read runtime configuration from the environment, and the default single-database opener. |
 | `defineFormAction` | Declare a server function from a `@ketvietlab/ketjs-view` form contract, with atomic receipt semantics. |
-| `_resetIdempotency` | Deprecated and removed in 1.0. Does nothing: idempotency records are rows in the test database. |
 
 Related types include `Fn`, `FnContext`, `CallResult`, `Effect`, `PolicyDecision`,
 `PolicyDenialEvidence`, `Job`, `JobContext`, `ServeSpec`,

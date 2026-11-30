@@ -98,7 +98,7 @@ export type {
 export { KetError, Diagnostics, isDefectError } from './kernel/errors.ts'
 export { isDateText } from './kernel/types.ts'
 
-export { defineFn, callFn, registerFunctions, _resetIdempotency } from './server/fn.ts'
+export { defineFn, callFn } from './server/fn.ts'
 export { enforcePolicy } from './server/policy.ts'
 export type { PolicyDecision, PolicyDenialEvidence } from './server/policy.ts'
 export { project } from './server/project.ts'
@@ -127,7 +127,7 @@ export { bootRuntime } from './server/runtime.ts'
 export type { BootedRuntime } from './server/runtime.ts'
 export { bootWorker, serveWorker } from './server/worker.ts'
 export type { BootedWorker, WorkerLog } from './server/worker.ts'
-export { defineJob, registerJobs } from './server/jobs.ts'
+export { defineJob } from './server/jobs.ts'
 export type { RouteParams } from './kernel/routes.ts'
 export {
   page,

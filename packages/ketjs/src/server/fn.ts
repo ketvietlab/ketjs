@@ -16,7 +16,7 @@ import { parseDateTime } from '../data/time.ts'
 import { queueFor } from './queue.ts'
 import { notificationHub } from './notify.ts'
 import type { Logger } from './log/logger.ts'
-import type { Adapter, Ctx, FnSpec, KetModule, Manifest, WriteRecord } from '../types.ts'
+import type { Adapter, Ctx, FnSpec, Manifest, WriteRecord } from '../types.ts'
 
 export type CallResult = {
   ok: true
@@ -30,20 +30,6 @@ export function defineFn(spec: FnSpec): FnSpec {
   if (typeof spec.handler !== 'function')
     throw new KetError({ code: 'E_FN_NO_HANDLER', message: 'defineFn() requires a handler' })
   return spec
-}
-
-/**
- * The qualified function handlers declared by `modules`.
- *
- * @deprecated `compose()` binds handlers to the manifest it returns, and `callFn`
- * executes the handler bound to its `manifest` option. This returns a new map and
- * no longer changes which handler any call executes.
- */
-export function registerFunctions(modules: KetModule[]): Map<string, FnSpec> {
-  const functions = new Map<string, FnSpec>()
-  for (const m of modules)
-    for (const [name, def] of Object.entries(m.functions)) functions.set(`${m.name}.${name}`, def)
-  return functions
 }
 
 const JS_OF: Record<string, string> = {
@@ -128,14 +114,6 @@ export function validateInput(fnKey: string, manifest: Manifest, args: Record<st
 // Map loses them on restart and is invisible to a second instance, which makes the
 // guarantee false exactly when it matters.
 type Idem = ReturnType<typeof idempotencyStore>
-
-/**
- * @deprecated Does nothing and is removed in 1.0. Idempotency records are rows in
- * the deployment's database, so a fresh test database already starts without any.
- */
-export const _resetIdempotency = (): void => {
-  /* records are durable; nothing to clear */
-}
 
 const canonical = (value: unknown): string => {
   if (value === null || typeof value !== 'object') return JSON.stringify(value)

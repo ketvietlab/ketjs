@@ -76,3 +76,32 @@ test('ket check --strict passes a workspace without warnings', async () => {
     await rm(dir, { recursive: true, force: true })
   }
 })
+
+test('ket check fails on undeclared effect reach with or without --strict', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'ket-check-cli-'))
+  try {
+    const workspace = join(dir, 'workspace.mjs')
+    await writeFile(
+      workspace,
+      `import { defineDeployment, defineModule } from ${JSON.stringify(ketEntry)}
+const owner = defineModule({ name: 'owner', models: { Item: { fields: { id: 'id' } } } })
+const consumer = defineModule({
+  name: 'consumer',
+  functions: { list: { effects: ['read:owner.Item'], handler: () => [] } },
+})
+export const deployments = [defineDeployment({ name: 'shop', modules: [owner, consumer], headless: true })]
+`,
+    )
+    for (const flags of [[], ['--strict']]) {
+      const result = await runCli(dir, ['check', ...flags, '--workspace', workspace])
+      assert.equal(result.code, 1, result.stderr)
+      const error = JSON.parse(result.stderr) as { code: string; message: string }
+      assert.equal(error.code, 'CONTRACT_FAILED')
+      assert.match(error.message, /\[E_FN_EFFECT_NOT_DEPENDED\].*consumer\.list.*owner\.Item/u)
+      assert.match(error.message, /add "owner" to depends, or to optional/u)
+      assert.doesNotMatch(result.stdout, /contract warning|all contracts hold/u)
+    }
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+})

@@ -62,6 +62,9 @@ For a scaffolded app's `npm run dev`, use the **Development islands** contract i
 `quick-start.md`. A `browserOnly` path is used exclusively by browser code; shared
 rendering sources follow the server restart path.
 
+`ket serve` binds to `127.0.0.1` by default. Set `HOST=0.0.0.0` when a deployment needs to listen
+on all IPv4 interfaces. See `cli-config.md` and `deployment.md` for runtime configuration.
+
 ## 1. One helper per need, per consumer
 
 - A consumer keeps **one** shared helper for each recurring need: building a refusal result, rolling
@@ -251,9 +254,9 @@ Rules that hold in every case:
 
 - `defineModule` with `depends` for hard requirements and `optional` for soft integrations. Decide at
   run time whether an optional module is present (`ctx.manifest.models[...]`).
-- An effect on a module that is neither reachable nor optional is an error for jobs and enqueues, and a
-  `contract_warning` for function reads and writes until 1.0. Treat the warning as an error:
-  `ket check --strict` fails on it.
+- Composition rejects function and job effects outside the module itself, its transitive `depends`,
+  and its declared `optional` modules. `ket check` fails on those errors. Use `--strict` to fail on
+  token conflict warnings too. `compose()` binds handlers to its manifest.
 - Integration between modules (for example, a sale that raises an invoice) is a named wrapper exported
   by a bridge module and composed in the deployment. A reusable module does not import a private one.
 

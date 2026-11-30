@@ -6,7 +6,6 @@ import {
   defineFn,
   defineModule,
   planMigration,
-  registerFunctions,
   renderSql,
   schemaFromManifest,
   sqliteAdapter,
@@ -67,7 +66,6 @@ async function boot() {
   await adapter.open()
   for (const sql of renderSql(planMigration(null, schemaFromManifest(manifest)), adapter))
     await adapter.exec(sql)
-  registerFunctions([ledger])
   return { adapter, manifest }
 }
 

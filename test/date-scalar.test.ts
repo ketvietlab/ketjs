@@ -9,7 +9,6 @@ import {
   generateDts,
   isDateText,
   planMigration,
-  registerFunctions,
   renderSql,
   schemaFromManifest,
   sqliteAdapter,
@@ -87,7 +86,6 @@ test('date scalar: function, job and layout boundaries reject normalized or impo
   const manifest = compose([dated], { headless: true })
   const adapter = sqliteAdapter()
   await adapter.open()
-  registerFunctions([dated])
   try {
     assert.deepEqual((await callFn('dated.echo', { dueOn: '2024-02-29' }, { adapter, manifest })).value, {
       dueOn: '2024-02-29',
