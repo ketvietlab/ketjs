@@ -173,6 +173,7 @@ async function upgrade(engine: 'sqlite' | 'postgres', database: string, connect:
     })
     const worker = await bootWorker(app, {
       env: { KET_MIGRATE: '0', KET_QUEUE_NOTIFY: '0', KET_LOG: 'null' },
+      now: () => clock,
       log: () => {},
     })
     try {

@@ -77,6 +77,7 @@ try {
       'upgrade_fixture.deliver',
       { item: 'item-1', data: { count, flags: [true, false] } },
       {
+        queue: 'default',
         actor: 'user-1',
         scope: { company: 'company-1', companies: ['company-1'], branch: 'branch-1', branches: ['branch-1'] },
         uniqueKey: `delivery-${count}`,
