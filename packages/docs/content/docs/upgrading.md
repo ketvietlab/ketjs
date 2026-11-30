@@ -190,7 +190,8 @@ currently empty. Model fields do not carry SQL defaults that could make the tran
 
 ## Persisted format contracts
 
-KetJS 1.0 preserves the following identifiers and encodings from 0.9.0 on SQLite and PostgreSQL.
+KetJS 1.0 preserves the existing identifiers and encodings from 0.9.0 and adds nullable job trace
+context on SQLite and PostgreSQL.
 When a future release changes a persisted format, it must still read the existing data or migrate it
 explicitly. Use the supported runtime and migration APIs to work with these records.
 
@@ -199,7 +200,7 @@ explicitly. Use the supported runtime and migration APIs to work with these reco
 | Applied schema | `ket_migration` with `id`, `schema`, `applied_at` | The single row has `id = 1`. `schema` is JSON text with `version` and `tables` for the whole datastore. |
 | Per-deployment schema | `ket_migration_deployment` with `deployment`, `schema`, `applied_at` | Each `deployment` records its own schema in the same JSON format. |
 | Session | `ket_session` with `id`, `tenant`, `user_id`, `companies`, `company`, `branch`, `branches`, `security_version`, `revision`, `created_at`, `expires_at` | Company and branch memberships use JSON arrays of string identifiers. `branches` can be null for unrestricted branches. Timestamps are Unix milliseconds. |
-| Durable job | `ket_job` with `id`, `job`, `queue`, `args`, `state`, `priority`, `attempt`, `max_attempts`, `scheduled_at`, `attempted_at`, `completed_at`, `worker_id`, `lease_until`, `actor`, `company_id`, `companies`, `branch`, `branches`, `unique_key`, `errors`, `inserted_at`, `updated_at` | `job` is the qualified job name. `args` is a JSON object and the source of the `payload` alias. `companies` and `branches` are nullable JSON arrays. `errors` is a JSON array of `{ at, attempt, message }` objects. |
+| Durable job | `ket_job` with `id`, `job`, `queue`, `args`, `state`, `priority`, `attempt`, `max_attempts`, `scheduled_at`, `attempted_at`, `completed_at`, `worker_id`, `lease_until`, `actor`, `traceparent`, `company_id`, `companies`, `branch`, `branches`, `unique_key`, `errors`, `inserted_at`, `updated_at` | `job` is the qualified job name. `args` is a JSON object and the source of the `payload` alias. `traceparent` is W3C version `00` text or SQL `NULL`. Existing rows and scheduled jobs can have `NULL`. `companies` and `branches` are nullable JSON arrays. `errors` is a JSON array of `{ at, attempt, message }` objects. |
 | Idempotency | `ket_idem` with `key`, `fn`, `state`, `result`, `digest`, `created_at` | `key` is `v2:` followed by the SHA-256 hex digest of the canonical request identity, including the qualified function name, key, namespace, actor, and scope. `digest` identifies the request arguments. A `done` row stores the JSON call result for replay. |
 | Stream batch | `ket_stream` with `topic`, `seq`, `chunks`, `ended`, `summary`, `created_at` | `(topic, seq)` identifies a batch, `seq` starts at zero, and `chunks` is a JSON array. An end row has `ended = 1` and contains the optional JSON summary. |
 
