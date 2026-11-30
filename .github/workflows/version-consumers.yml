@@ -9,6 +9,8 @@ on:
       - tools/version*.mjs
       - tools/version-history.json
       - tools/release-files.mjs
+      - tools/release.mjs
+      - packages/docs/test/release.test.mjs
       - .github/workflows/version-consumers.yml
       - .github/workflows/release.yml
   workflow_dispatch:

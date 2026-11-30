@@ -17,4 +17,8 @@ import { postgresAdapter } from '@ketvietlab/ketjs-postgres'
 The core `@ketvietlab/ketjs` package remains independent of database drivers; this package is the explicit
 PostgreSQL boundary.
 
+Queue and idempotency schema setup uses a transaction-scoped advisory lock to serialize
+first use across replicas. Once the setup commits, subsequent transactions on the same
+pool skip the lock and schema introspection.
+
 Documentation and source: [github.com/ketvietlab/ketjs](https://github.com/ketvietlab/ketjs)
