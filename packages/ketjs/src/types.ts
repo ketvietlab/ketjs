@@ -30,6 +30,8 @@ export type RouteEntry =
       through?: string
       /** Machine-readable HTTP contract used by facades such as channel_api. */
       contract?: HttpRouteContract
+      /** Cross-origin browser access for this route. */
+      cors?: CorsPolicy
       /**
        * A server function published at this path. Only `httpRoutes()` produces it:
        * composition derives the contract from the function signature, so a route
@@ -42,6 +44,18 @@ export type RouteEntry =
 export type JsonSchema = Record<string, unknown>
 
 export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
+
+/** A route's explicit CORS allowlist. All lists contain HTTP wire values. */
+export type CorsPolicy = {
+  origins: readonly string[]
+  /** Uppercase HTTP methods. Defaults to the operation's method for a binding and GET for a route. */
+  methods?: readonly string[]
+  /** Request headers allowed in preflight. Names are case-insensitive. */
+  headers?: readonly string[]
+  credentials?: boolean
+  /** Answer browser preflight automatically. Defaults to true. */
+  preflight?: boolean
+}
 
 /**
  * Who may reach a function binding. `required` means the deployment's own identity
@@ -840,6 +854,7 @@ export type Manifest = {
       anonymous: boolean
       through?: string
       contract?: HttpRouteContract
+      cors?: CorsPolicy
       /** Present when the route publishes a server function through `httpRoutes()`. */
       binding?: HttpBindingMeta
       make: (ctx: import('./server/boot.ts').ServeContext) => import('./server/boot.ts').Route

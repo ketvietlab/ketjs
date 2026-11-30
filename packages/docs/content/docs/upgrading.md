@@ -65,6 +65,10 @@ When publishing an existing function through HTTP, declare its `returns` shape a
 projection. Review [HTTP contracts and OpenAPI](/docs/openapi/) before exposing an endpoint.
 [Spec](/spec/) can render the resulting contract without changing the API implementation.
 
+For a 1.0 upgrade, review the [HTTP security defaults](/docs/deployment/#http-security-headers).
+Application-authored scripts need a nonce, framed pages need an explicit framing policy, and HTML
+with KetJS-managed CSP uses `no-store`. Configure trusted TLS terminators and route CORS where needed.
+
 Server-rendered islands must be hydrated by the same ketjs-view version and JSX build that rendered
 them, so deploy the server and client bundles of a view upgrade together. Read the remaining
 compatibility checks before upgrading an existing datastore.

@@ -99,6 +99,62 @@ Before starting traffic, decide and configure:
 Do not place durable local SQLite or object-storage files in an ephemeral container layer. Mount persistent
 storage or choose external services.
 
+## HTTP security headers
+
+KetJS adds `X-Content-Type-Options: nosniff` and `X-Frame-Options: DENY` to HTTP responses.
+HTTPS responses also get `Strict-Transport-Security: max-age=31536000`. If a reverse proxy terminates
+TLS, have it replace any client-supplied `X-Forwarded-Proto` with a single value and list its immediate
+socket peer IP in `serve.securityHeaders.trustedProxies`. KetJS only accepts `https` from a listed peer.
+Alternatively, let the TLS terminator own HSTS and set `hsts: false` in KetJS.
+
+The default Content Security Policy (CSP) on rendered markup restricts resources to the same origin,
+blocks plugins and base URLs, prevents framing, and permits same-origin native form submissions.
+It allows inline styles and same-origin, `data:` and `blob:` images. Each response carries a fresh
+128-bit nonce. KetJS puts that nonce on its island bootstrap so the bootstrap can load its modules.
+The server adds `Cache-Control: no-store` to responses using this policy so caches cannot replay nonces.
+
+Use `cspNonce(req)` on trusted script elements authored by an application, including external script
+elements. A deployment-authored KTL template can use `request.cspNonce` in its script's `nonce` attribute.
+Plain `<script>` elements and inline event handlers are blocked by default. Keep script content and
+sources under deployment control, and keep interpolated data escaped as usual. For script-free markup
+or moved browser logic, prefer the existing island or behavior entrypoint.
+
+```ts
+// File: examples/catalogue/ket.workspace.ts
+import { defineDeployment } from '@ketvietlab/ketjs'
+
+export const deployment = defineDeployment({
+  name: 'catalogue',
+  modules: [],
+  headless: true,
+  serve: {
+    securityHeaders: {
+      trustedProxies: ['127.0.0.1'],
+      frameOptions: 'SAMEORIGIN',
+      contentSecurityPolicy: { 'connect-src': "'self' https://api.example.com" },
+    },
+  },
+})
+```
+
+`frameOptions: 'SAMEORIGIN'` sets both same-origin frame controls. Set `frameOptions: false` to omit
+`X-Frame-Options` and the default `frame-ancestors`. Supply a specific `frame-ancestors` directive for
+approved cross-origin framing. `hsts` takes an HSTS header value or `false`. `contentSecurityPolicy`
+merges directive overrides with the defaults and preserves the nonce source on `script-src` and any
+configured `script-src-elem`, unless the directive is explicitly `'none'`. Set `contentSecurityPolicy: false`
+to let a deployment manage its own policy. The low-level `createKetServer()` accepts the same options.
+A markup route can set its own `Content-Security-Policy` response header. KetJS preserves that
+policy and the route's cache header. If the policy uses the nonce returned by `cspNonce(req)`, KetJS
+puts that nonce on its island bootstrap and applies `Cache-Control: no-store`. A route-level
+`frame-ancestors` directive replaces the framework's default frame protection. Any `X-Frame-Options`
+set by the route or explicitly configured for the deployment remains in effect.
+
+If a proxy also sets CSP, browsers enforce both policies. Keep the policy and HTML nonce in sync.
+
+Before upgrading to 1.0, check authored scripts, external resources and form destinations, embedded pages,
+HTML cache settings, and TLS termination against these defaults. For HTTP clients in a browser, see
+[Cross-origin browser access](/docs/http/#cross-origin-browser-access) for per-route CORS opt-in.
+
 ## PostgreSQL
 
 Install the optional driver in the deployment package and make adapter ownership explicit:
