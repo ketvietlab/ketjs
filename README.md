@@ -16,9 +16,10 @@ change has a commit with a `Version-Reason` trailer and executable documentation
 **[Get started](#get-started)** · [Create a static site](#static-site) ·
 [View packages](#a-small-core-optional-adapters)
 
-> [!WARNING]
-> **KetJS 0.x is preview software.** APIs, data formats, CLI behavior, and deployment assumptions
-> may change without notice. Do not use it for production workloads yet.
+> [!NOTE]
+> **KetJS 1.0 release candidate.** Pin the same exact candidate version across the framework
+> packages you use. Review the [1.0 upgrade guide](packages/docs/content/docs/upgrading.md#current-release-changes)
+> and rehearse the application and datastore upgrade in staging before rolling it out.
 
 ## Compose your application from modules
 

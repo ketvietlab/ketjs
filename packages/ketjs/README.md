@@ -4,7 +4,8 @@ KetJS is a module-composable, SSR-first full-stack framework for Node.js. It pro
 migrations, typed functions, jobs, themes, fragment navigation, and persistent islands without a
 required application-server dependency.
 
-> KetJS 0.x is preview software. APIs and deployment contracts may change before 1.0.
+> **KetJS 1.0 release candidate.** Pin the exact candidate version and review the
+> [1.0 upgrade guide](../docs/content/docs/upgrading.md#current-release-changes) before upgrading a deployment.
 
 Fragment navigation preserves a requested URL anchor when Fetch returns the same destination
 without its fragment. History, anchor focus and `ket:navigation-complete` use that complete URL.

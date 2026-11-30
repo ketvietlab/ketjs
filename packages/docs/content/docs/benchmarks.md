@@ -1,6 +1,6 @@
 ---
 title: Benchmarks
-description: Compare KetJS database, HTTP, SSR and browser form performance with repeatable workloads and exact versions.
+description: Historical KetJS 0.2.0 measurements of database, HTTP, SSR and browser form workloads, with exact versions and reproduction steps.
 group: Verify and deploy
 order: 2
 # Maintained chart summaries; generated raw runs live outside the website.
@@ -75,6 +75,11 @@ benchmarkReports:
 
 ## How to read the comparisons
 
+These are **historical KetJS 0.2.0 results**. Most runs used **Node.js 24.14.1**. The SSR renderer
+comparison used **Node.js 26.7.0**. This documentation update precedes the versioned 1.0 release
+candidate, so the page preserves the original measurements and environments. To measure the
+candidate, use the [existing harnesses](#reproduce) with a [supported Node.js version](/docs/quick-start/#requirements).
+
 The HTML charts above use maintained summaries of the measured runs, with **database execution first**. Every bar is a median across independent Node processes with balanced framework order; each chart states how many. Bigger bars mean more completed operations per second. These measurements are workload-specific: they do not rank entire frameworks or prove production capacity.
 
 ### Database workloads
@@ -105,7 +110,8 @@ Measured **2026-10-07**, using the **KetJS 0.2.0** source: Node.js **24.14.1**, 
 
 Node workloads ran **three independent processes, sequentially**. Tables report the median of those runs. Every workload validates its result before reporting it. The generated local reports record the source revision and digest. The database and HTTP code paths measured here are the same in 0.2.0.
 
-These are local microbenchmarks and regression baselines. The new comparisons below cover specific local workloads; they do not establish production HTTP capacity or universal framework speed ratios. Earlier competitor and KetSuite-domain tables have been removed because their old harnesses are no longer in this framework repository and were not rerun.
+These local microbenchmarks record regression baselines for specific workloads. Earlier competitor and
+KetSuite-domain tables were removed because their harnesses are absent from this repository.
 
 ## Published npm footprint
 
