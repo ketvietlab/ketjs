@@ -112,6 +112,10 @@ import { defineDeployment, defineModule, defineWorkspace } from '@ketvietlab/ket
 validation when starting their runtime. Workspace validation still covers every deployment in
 the declared workspace, including configured job queues.
 
+Function and job effects are limited to the declaring module, its transitive `depends`, and its
+declared `optional` modules. `ket check` fails on composition errors. Use `ket check --strict`
+to fail on token conflict warnings too. `compose()` binds function and job handlers to the manifest.
+
 ## Generate API contracts
 
 `ket openapi --deployment NAME --out openapi/NAME.json` generates an OpenAPI 3.1 document from the compiled

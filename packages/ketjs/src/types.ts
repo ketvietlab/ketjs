@@ -854,12 +854,8 @@ export type Manifest = {
    * manifest built by hand, where it is read from the models' scopes.
    */
   companies?: boolean
-  /**
-   * Contract problems composition reported without failing, such as an effect
-   * outside the module's depends (an error from 1.0) or two unrelated modules
-   * setting one token.
-   */
-  diagnostics?: Diagnostic[]
+  /** Nonfatal composition findings for conflicting token values from unrelated modules. */
+  diagnostics?: CompositionWarning[]
 }
 
 export type Diagnostic = {
@@ -869,6 +865,8 @@ export type Diagnostic = {
   hint?: string | null
   at?: string | null
 }
+
+export type CompositionWarning = Diagnostic & { code: 'E_TOKEN_CONFLICT' }
 
 /**
  * One entry of a call's write log: a row write, or a durable job the call

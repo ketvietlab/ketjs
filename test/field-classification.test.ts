@@ -9,7 +9,6 @@ import {
   diffManifests,
   formatClassification,
   migrateOne,
-  registerFunctions,
   schemaFromManifest,
   sqliteAdapter,
   type Manifest,
@@ -117,7 +116,6 @@ test('the field vocabulary is closed, so a typo cannot silently protect nothing'
 
 test('a sensitive value never reaches a write record', async () => {
   const manifest = manifestOf(classified)
-  registerFunctions([classified])
   const adapter = sqliteAdapter(':memory:')
   await adapter.open()
   try {

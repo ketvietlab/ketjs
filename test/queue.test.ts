@@ -11,7 +11,6 @@ import {
   createQueue,
   defineDeployment,
   defineModule,
-  registerFunctions,
   sqliteAdapter,
   streamsOf,
 } from '@ketvietlab/ketjs'
@@ -136,7 +135,6 @@ test('enqueue is refused unless the producer declares the exact job effect', asy
   })
   const adapter = sqliteAdapter()
   await adapter.open()
-  registerFunctions([module])
   await assert.rejects(
     () =>
       callFn(
@@ -180,7 +178,6 @@ test('transactional enqueue rolls back with business data and captures actor/sco
   const adapter = sqliteAdapter()
   await adapter.open()
   const manifest = compose([tasks], { headless: true, companies: true })
-  registerFunctions([tasks])
 
   await assert.rejects(
     () =>
