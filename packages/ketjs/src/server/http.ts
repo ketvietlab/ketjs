@@ -17,6 +17,8 @@ import { isJsonType, isSameOriginRequest } from './request.ts'
 import { applyCors, vary } from './cors.ts'
 import { createHttpSecurity } from './http-security.ts'
 import type { SecurityHeaders } from './http-security.ts'
+import { createReadiness, LIVENESS_PATH, READINESS_PATH } from './health.ts'
+import type { ReadinessOptions } from './health.ts'
 import { composeCors } from '../kernel/cors.ts'
 import { partitionTokens, tokensToCss } from '../theme/tokens.ts'
 import { createStreams, memoryStreamStore, streamsOf } from './stream.ts'
@@ -78,6 +80,7 @@ export type ServeOpts = {
    * grace, so the adapter and log sink still close before the process is killed.
    */
   shutdownGraceMs?: number
+  readiness?: ReadinessOptions
   manifest: Manifest
   /** A single database. Use `pool` + `resolveDatastore` for one database per tenant. */
   adapter?: Adapter | null
@@ -975,6 +978,7 @@ export async function createKetServer(o: ServeOpts) {
   // Open /_ket/stream responses: how to end each one, called by close().
   const liveStreams = new Set<() => void>()
   const devIslands = devIslandAssets(process.env)
+  const readiness = createReadiness(o.readiness, o.adapter ?? null, () => server.listening)
   const server = createServer({ shouldUpgradeCallback: isWebSocketUpgrade }, async (req, res) => {
     const started = Date.now()
     for (const [name, value] of Object.entries(security.headers(req))) res.setHeader(name, value)
@@ -987,6 +991,20 @@ export async function createKetServer(o: ServeOpts) {
     let requestLog = o.log
     try {
       const url = requestUrl(req)
+      if (url.pathname === LIVENESS_PATH || url.pathname === READINESS_PATH) {
+        route = url.pathname
+        res.setHeader('cache-control', 'no-store')
+        if (req.method !== 'GET' && req.method !== 'HEAD') {
+          res.writeHead(405, { allow: 'GET, HEAD' })
+          return res.end()
+        }
+        const ok = url.pathname === LIVENESS_PATH || (await readiness.ready())
+        if (req.method === 'HEAD') {
+          res.writeHead(ok ? 200 : 503, { 'content-type': 'application/json; charset=utf-8' })
+          return res.end()
+        }
+        return json(res, ok ? 200 : 503, { ok })
+      }
       if (devIslands && (await serveDevIslandAsset(devIslands, url.pathname, req, res))) {
         requestLog = undefined
         return
@@ -1414,6 +1432,11 @@ export async function createKetServer(o: ServeOpts) {
     socket.on('error', () => {})
     try {
       const url = requestUrl(req)
+      if (url.pathname === LIVENESS_PATH || url.pathname === READINESS_PATH) {
+        route = url.pathname
+        status = 400
+        return rejectUpgrade(socket, status, { 'cache-control': 'no-store' }, '')
+      }
       requestLog = o.log?.child({ tenant: tenantForLog(url, req) })
       const policy = o.rateLimit?.(url, req)
       if (policy) {
@@ -1512,6 +1535,7 @@ export async function createKetServer(o: ServeOpts) {
       )
     },
     close(): Promise<void> {
+      readiness.drain()
       // An open socket keeps server.close() waiting, so each is asked to leave:
       // 1001, "going away", which a client reads as reconnect-elsewhere. Idle
       // keep-alive connections and event streams would never leave on their own;

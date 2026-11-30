@@ -85,8 +85,9 @@ const app = defineDeployment({
 })
 ```
 
-Prefer module routes when install state should control availability. Keep deployment health and
-application-level orchestration in `serve.routes`.
+Prefer module routes when install state should control availability. Keep application-level
+orchestration in `serve.routes`. Use the [built-in HTTP health probes](/docs/deployment/#health-and-graceful-shutdown)
+for platform liveness and readiness checks.
 
 ## Cross-origin browser access
 

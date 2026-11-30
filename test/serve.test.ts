@@ -403,7 +403,11 @@ test('ket new: packages both starters for HTTP and worker containers', (t) => {
     assert.match(dockerfile, /^USER node$/m)
     assert.match(dockerfile, /^ENV HOST=0\.0\.0\.0$/m)
     assert.match(dockerfile, /^HEALTHCHECK .*\\$/m)
-    assert.match(dockerfile, /node:net.+process\.env\.PORT.+127\.0\.0\.1/)
+    assert.match(
+      dockerfile,
+      /fetch\('http:\/\/127\.0\.0\.1:' \+ process\.env\.PORT \+ '\/_ket\/health\/ready'/,
+    )
+    assert.match(dockerfile, /response\.status === 200 \? 0 : 1/)
     assert.ok(dockerfile.includes('ENTRYPOINT ["node", "node_modules/.bin/ket"]'))
     assert.ok(dockerfile.includes('CMD ["serve", "--workspace", "dist/ket.workspace.js"]'))
 
