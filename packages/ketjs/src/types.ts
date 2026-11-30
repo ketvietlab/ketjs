@@ -133,7 +133,6 @@ export type Scalar = 'id' | 'text' | 'int' | 'float' | 'decimal' | 'bool' | 'jso
 export type FieldBase = Scalar | 'ref'
 
 export type ParsedType = { base: FieldBase; optional: boolean; target?: string }
-export type TypeParse = ({ ok: true } & ParsedType) | { ok: false; reason: string }
 
 /**
  * What a module may say about a field beyond its type.

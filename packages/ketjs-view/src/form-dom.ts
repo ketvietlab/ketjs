@@ -17,7 +17,11 @@ const indexControls = (elements: Control[]) => {
   return index
 }
 
-/** Native controls are an adapter, not the source of truth for custom editors. */
+/**
+ * Native controls are an adapter, not the source of truth for custom editors.
+ *
+ * @experimental
+ */
 export function attachForm<T extends FormValues, R>(
   form: HTMLFormElement,
   session: FormSession<T, R>,

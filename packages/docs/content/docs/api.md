@@ -18,11 +18,13 @@ from documented package entrypoints; deep imports into `dist/` or `src/` are imp
 | `@ketvietlab/ketjs/theme` | Theme compilation and presentation helpers without the wider server API. |
 | `@ketvietlab/ketjs/testing` | Isolated headless applications, test clients, cookie jars, and fixture types. |
 | `@ketvietlab/ketjs-view` | Browser-safe signals, rendering, SSR, hydration, and islands. |
-| `@ketvietlab/ketjs-view/mirror` | Server-state cache for API answers: shared reads, invalidation, optimistic writes, pages and snapshots. |
-| `@ketvietlab/ketjs-view/store` | Island stores: state that is read-only from outside, batched actions, async tasks and browser wiring after mount. |
+| `@ketvietlab/ketjs-view/i18n` | Browser-safe translation, locale formatting, and catalog audits. |
+| `@ketvietlab/ketjs-view/mirror` | Experimental server-state cache for API answers, with shared reads, invalidation, optimistic writes, pages and snapshots. |
+| `@ketvietlab/ketjs-view/store` | Experimental island stores with read-only state, batched actions, async tasks and browser wiring after mount. |
 | `@ketvietlab/ketjs-view/jsx-runtime` | Automatic JSX runtime. |
 | `@ketvietlab/ketjs-view/jsx-dev-runtime` | Automatic JSX development runtime. |
 | `@ketvietlab/ketjs-view-tools` | Static page rendering, asset bundling, local development, preview, and project validation. |
+| `@ketvietlab/ketjs-view-tools/island-build` | Island compilation and affected-entry discovery for development servers. |
 | `@ketvietlab/create-view` | Runnable static ketjs-view project generator. |
 | `@ketvietlab/ketjs-postgres` | Optional PostgreSQL adapter. |
 
@@ -82,7 +84,7 @@ Permission types include `ModulePermissionsDef`, `PermissionBundleDef`, `Permiss
 | `statusForError`, `wantsHtml` | The HTTP status a framework error code answers with, and whether a request prefers an HTML error page. |
 | `websocket` | A route answer that upgrades the request after the route's own checks ran. |
 | `readConfig`, `sqliteStore` | Read runtime configuration from the environment, and the default single-database opener. |
-| `defineFormAction` | Declare a server function from a `@ketvietlab/ketjs-view` form contract, with atomic receipt semantics. |
+| `defineFormAction`, `FormActionInput` | Experimental form action contract for server functions with atomic receipts. |
 
 Related types include `Fn`, `FnContext`, `CallResult`, `Effect`, `PolicyDecision`,
 `PolicyDenialEvidence`, `Job`, `JobContext`, `ServeSpec`,
@@ -184,7 +186,7 @@ include `ReportDocument`, `ReportElement`, `ReportNode`, `PdfRenderOptions`, `Tr
 | `BrowserBehavior`, `BrowserBehaviorContext`, `BrowserNavigation` | Document-wide progressive enhancement and the public fragment-navigation service. |
 | `reachOf`, `functionsOf`, `formatReach`, `formatInventory` | Inspect function and data/effect permission reach. |
 | `permissionInventory` | Build a deterministic, serializable module/function permission inventory, including modules with no functions. |
-| `agentTools`, `agentDescriptor`, `compositionSchema` | Describe the composed application for tooling and agents. |
+| `agentTools`, `agentDescriptor`, `compositionSchema` | Experimental descriptors of the composed application for tooling and agents. |
 | `generateDts` | Generate manifest-derived TypeScript declarations. |
 
 ## `@ketvietlab/ketjs/theme`
@@ -231,8 +233,8 @@ The entrypoint also exports `TestDeployment`, `CreateTestDeploymentOptions`, `Te
 | `signal`, `computed`, `effect`, `batch` | Fine-grained reactive state and scheduling. |
 | `defineFormSchema`, `validateForm`, `validationIssue` | Declare and execute browser-safe form validation. |
 | `valuesFromFormData`, `createForm` | Preserve native form values and manage reactive form lifecycle state. |
-| `defineFormContract`, `createFormSession`, `attachForm` | Share one form declaration between server and island, run an edit session, and adapt native controls to it. |
-| `formActionTransport`, `formIssuePath`, `formConflict` | Submit through the function transport, map server issues back to fields, and report a conflict. |
+| `defineFormContract`, `createFormSession`, `attachForm` | Experimental helpers for sharing a form contract, running an edit session, and binding native controls. |
+| `formActionTransport`, `formIssuePath`, `formConflict` | Experimental helpers for submission, mapping server issues back to fields, and reporting a conflict. |
 | `validationProblem`, `fieldErrorsOf`, `formErrorsOf` | Build and group the stable validation transport shape. |
 | `html`, `each`, `when` | Tagged templates and conditional/list composition. |
 | `isResult`, `isEach`, `isMarkup` | Type guards for the three values the renderer understands. |
@@ -251,10 +253,13 @@ The view entrypoint also exports `EachResult`, `IslandDefinition`, `IslandFactor
 `IslandController`, `IslandMountContext`, `IslandManager`, `IslandManagerOptions`, `IslandHostTag`,
 `RenderIslandOptions`, and their related prop/instance types.
 
-`@ketvietlab/ketjs` re-exports this entrypoint whole, so an application that installs both packages
-may import any of these names from either one.
+The experimental form session helpers and their types (`FormContract`, `FormSession`, `FormSubmission`,
+`FormOutcome`, `FormAttempt`, and `FormTransport`) are available from both `@ketvietlab/ketjs-view` and
+`@ketvietlab/ketjs`. The framework also re-exports selected rendering and form validation APIs.
 
 ## `@ketvietlab/ketjs-view/mirror`
+
+All exports from this entrypoint are experimental.
 
 | API | Purpose |
 | --- | --- |
@@ -273,6 +278,8 @@ related types. `@ketvietlab/ketjs` does not re-export it. See
 [Server state with Mirror](/docs/view-mirror/).
 
 ## `@ketvietlab/ketjs-view/store`
+
+All exports from this entrypoint are experimental.
 
 | API | Purpose |
 | --- | --- |
@@ -326,5 +333,11 @@ documented behavior changed, an HTTP contract that accepts less or answers diffe
 identifier — table, column, index, queue, cookie, digest — read or written differently. Before 1.0 a
 minor release (0.x to 0.x+1) may contain breaking changes and lists each one in
 [Upgrading](/ketjs/upgrading/); a patch release does not. A deprecated name keeps working for at least
-one minor release before it is removed, and its documentation says so. From 1.0, breaking changes wait
-for a major release.
+one minor release before it is removed, and its documentation says so. From 1.0, breaking changes to
+stable APIs require a major release.
+
+Public exports are stable unless their declarations carry `@experimental`. Experimental APIs may change
+or be removed in a minor release, including after 1.0. Patch releases preserve compatibility. Review
+[Upgrading](/ketjs/upgrading/) before updating a dependency that uses experimental features. The
+experimental surface includes Mirror, island stores, form actions and edit sessions, and the agent
+capability descriptors. Core island rendering and form validation are stable.

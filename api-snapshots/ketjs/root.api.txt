@@ -8,6 +8,8 @@ const ADAPTER_METHODS: readonly ['open', 'close', 'exec', 'all', 'run', 'tx', 'q
 export type Adapter = {
     name: string;
     readonly transaction?: boolean;
+    readonly databaseIdentity?: object;
+    afterCommit?(callback: () => void): void;
     open(): Promise<void>;
     close(): Promise<void>;
     exec(sql: string): Promise<void>;
@@ -627,19 +629,19 @@ export type FnSpec = {
     handler: (ctx: Ctx, args: Record<string, unknown>) => unknown;
 };
 
-## FormActionInput (type)
+## FormActionInput (type, experimental)
 export type FormActionInput<T extends FormValues> = {
     recordId: string;
     expectedRevision: string | null;
     values: T;
 };
 
-## FormAttempt (type)
+## FormAttempt (type, experimental)
 export type FormAttempt<T extends FormValues = FormValues, R = unknown> = FormOutcome<T, R> | {
     status: 'unknown';
 };
 
-## FormContract (type)
+## FormContract (type, experimental)
 export type FormContract<T extends FormValues = FormValues> = {
     id: string;
     schema: FormSchema<T>;
@@ -701,7 +703,7 @@ export type FormFieldRule = {
 ## FormFieldType (type)
 export type FormFieldType = 'text' | 'id' | 'ref' | 'int' | 'float' | 'decimal' | 'bool' | 'date' | 'datetime' | 'json' | 'object' | 'array' | 'record';
 
-## FormOutcome (type)
+## FormOutcome (type, experimental)
 export type FormOutcome<T extends FormValues = FormValues, R = unknown> = {
     status: 'committed';
     accepted: T;
@@ -727,10 +729,10 @@ export type FormSchema<TValues extends FormValues = FormValues> = {
     validate?: (values: Readonly<Partial<TValues>>, raw: Readonly<FormValues>) => ValidationVerdict;
 };
 
-## FormSession (type)
+## FormSession (type, experimental)
 export type FormSession<T extends FormValues = FormValues, R = unknown> = ReturnType<typeof createFormSession<T, R>>;
 
-## FormSubmission (type)
+## FormSubmission (type, experimental)
 export type FormSubmission<T extends FormValues = FormValues> = {
     contractId: string;
     recordId: string;
@@ -739,7 +741,7 @@ export type FormSubmission<T extends FormValues = FormValues> = {
     values: T;
 };
 
-## FormTransport (type)
+## FormTransport (type, experimental)
 export type FormTransport<T extends FormValues, R = unknown> = (submission: Readonly<FormSubmission<T>>, signal: AbortSignal) => Promise<FormOutcome<T, R>>;
 
 ## FormValidationError (value)
@@ -2798,14 +2800,6 @@ export type TrueTypeFont = {
     widthOf(glyph: number): number;
 };
 
-## TypeParse (type)
-export type TypeParse = ({
-    ok: true;
-} & ParsedType) | {
-    ok: false;
-    reason: string;
-};
-
 ## ValidationIssue (type)
 export type ValidationIssue = {
     field: string | null;
@@ -2903,7 +2897,7 @@ export type Writer = {
 ## activeMenuRoot (value)
 export declare function activeMenuRoot(tree: MenuNode[]): MenuNode | null;
 
-## agentDescriptor (value)
+## agentDescriptor (value, experimental)
 export declare function agentDescriptor(manifest: Manifest): {
     ket: string;
     modules: Record<string, {
@@ -2923,7 +2917,7 @@ export declare function agentDescriptor(manifest: Manifest): {
     }>;
 };
 
-## agentTools (value)
+## agentTools (value, experimental)
 export declare function agentTools(manifest: Manifest): AgentTool[];
 
 ## and (value)
@@ -2944,7 +2938,7 @@ const assertGroupInterval: (value: unknown) => GroupInterval;
 ## assertTimezone (value)
 const assertTimezone: (value: string) => string;
 
-## attachForm (value)
+## attachForm (value, experimental)
 export declare function attachForm<T extends FormValues, R>(form: HTMLFormElement, session: FormSession<T, R>, options: {
     signal?: AbortSignal;
     read?: (form: HTMLFormElement, submitter: HTMLElement | null) => FormValues;
@@ -3043,7 +3037,7 @@ export declare function compose(modules: KetModule[], opts?: {
 ## composeWorkspace (value)
 export declare function composeWorkspace(deployments: DeploymentSpec[]): Workspace;
 
-## compositionSchema (value)
+## compositionSchema (value, experimental)
 export declare function compositionSchema(manifest: Manifest): CompositionSchema;
 
 ## computed (value)
@@ -3074,7 +3068,7 @@ export declare function createClientAddressResolver(options?: {
 ## createForm (value)
 export declare function createForm<TValues extends FormValues = FormValues>(schema: FormSchema<TValues>, initial?: Readonly<FormValues>): FormController<TValues>;
 
-## createFormSession (value)
+## createFormSession (value, experimental)
 export declare function createFormSession<T extends FormValues, R = unknown>(contract: FormContract<T>, options: {
     recordId: string;
     revision: string | null;
@@ -3204,14 +3198,14 @@ export declare function defineDeployment(spec: DeploymentDeclaration): Deploymen
 ## defineFn (value)
 export declare function defineFn(spec: FnSpec): FnSpec;
 
-## defineFormAction (value)
+## defineFormAction (value, experimental)
 export declare function defineFormAction<T extends FormValues, R = unknown>(contract: FormContract<T>, spec: {
     effects: string[];
     exposure?: 'http' | 'internal';
     handler: (ctx: Ctx, input: FormActionInput<T>) => FormOutcome<T, R> | Promise<FormOutcome<T, R>>;
 }): FnSpec;
 
-## defineFormContract (value)
+## defineFormContract (value, experimental)
 const defineFormContract: <T extends FormValues>(id: string, schema: FormSchema<T>) => FormContract<T>;
 
 ## defineFormSchema (value)
@@ -3295,12 +3289,12 @@ const fieldErrorsOf: (issues: readonly ValidationIssue[]) => Record<string, Vali
 ## fileLog (value)
 export declare function fileLog(options: FileLogOptions): LogDriver;
 
-## formActionTransport (value)
+## formActionTransport (value, experimental)
 const formActionTransport: <T extends FormValues, R = unknown>(fn: string, options?: {
     fetch?: typeof globalThis.fetch;
 }) => FormTransport<T, R>;
 
-## formConflict (value)
+## formConflict (value, experimental)
 const formConflict: (field?: string | null) => Extract<FormOutcome, {
     status: 'conflict';
 }>;
@@ -3308,7 +3302,7 @@ const formConflict: (field?: string | null) => Extract<FormOutcome, {
 ## formErrorsOf (value)
 const formErrorsOf: (issues: readonly ValidationIssue[]) => ValidationIssue[];
 
-## formIssuePath (value)
+## formIssuePath (value, experimental)
 const formIssuePath: <T extends FormValues>(contract: FormContract<T>, snapshot: FormValues, field: string) => FormPath;
 
 ## formatClassification (value)

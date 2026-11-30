@@ -2,9 +2,14 @@ import { batch, computed, signal } from './signal.ts'
 import { validateForm, validationIssue } from './form.ts'
 import type { FormPath, FormSchema, FormValues, ReadonlySignal, ValidationIssue } from './form.ts'
 
+/** @experimental */
 export type FormContract<T extends FormValues = FormValues> = { id: string; schema: FormSchema<T> }
 
-/** Import the same declaration on the server and in the island; never serialize callbacks. */
+/**
+ * Import the same declaration on the server and in the island; never serialize callbacks.
+ *
+ * @experimental
+ */
 export const defineFormContract = <T extends FormValues>(
   id: string,
   schema: FormSchema<T>,
@@ -13,6 +18,7 @@ export const defineFormContract = <T extends FormValues>(
   return { id, schema: { ...schema, unknown: schema.unknown ?? 'reject' } }
 }
 
+/** @experimental */
 export type FormSubmission<T extends FormValues = FormValues> = {
   contractId: string
   recordId: string
@@ -21,15 +27,18 @@ export type FormSubmission<T extends FormValues = FormValues> = {
   values: T
 }
 
+/** @experimental */
 export type FormOutcome<T extends FormValues = FormValues, R = unknown> =
   | { status: 'committed'; accepted: T; revision: string; value: R }
   | { status: 'invalid'; issues: readonly ValidationIssue[] }
   | { status: 'conflict'; issues: readonly ValidationIssue[] }
 
+/** @experimental */
 export type FormAttempt<T extends FormValues = FormValues, R = unknown> =
   | FormOutcome<T, R>
   | { status: 'unknown' }
 
+/** @experimental */
 export type FormTransport<T extends FormValues, R = unknown> = (
   submission: Readonly<FormSubmission<T>>,
   signal: AbortSignal,
@@ -62,6 +71,7 @@ const equal = (a: unknown, b: unknown): boolean => {
 const readonlySignal = <T>(state: ReadonlySignal<T>): ReadonlySignal<T> =>
   Object.assign(() => state(), { peek: () => state.peek() })
 
+/** @experimental */
 export function createFormSession<T extends FormValues, R = unknown>(
   contract: FormContract<T>,
   options: {
@@ -242,11 +252,16 @@ export function createFormSession<T extends FormValues, R = unknown>(
   }
 }
 
+/** @experimental */
 export type FormSession<T extends FormValues = FormValues, R = unknown> = ReturnType<
   typeof createFormSession<T, R>
 >
 
-/** The existing function transport owns authentication, permissions and tenant scope. */
+/**
+ * The existing function transport owns authentication, permissions and tenant scope.
+ *
+ * @experimental
+ */
 export const formActionTransport =
   <T extends FormValues, R = unknown>(
     fn: string,
@@ -276,7 +291,11 @@ export const formActionTransport =
     throw new Error(`form transport refused (${response.status})`)
   }
 
-/** Convert indexed server issues using the submitted snapshot, never the live row order. */
+/**
+ * Convert indexed server issues using the submitted snapshot, never the live row order.
+ *
+ * @experimental
+ */
 export const formIssuePath = <T extends FormValues>(
   contract: FormContract<T>,
   snapshot: FormValues,
@@ -302,6 +321,7 @@ export const formIssuePath = <T extends FormValues>(
   return path
 }
 
+/** @experimental */
 export const formConflict = (field: string | null = null): Extract<FormOutcome, { status: 'conflict' }> => ({
   status: 'conflict',
   issues: [validationIssue(field, 'conflict', 'validation.conflict')],

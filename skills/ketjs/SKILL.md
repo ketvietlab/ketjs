@@ -43,6 +43,9 @@ you read in the pull request description. A change whose author cannot name the 
   and, where the installed ketjs-view has them, `view-stores.md` and `view-mirror.md`.
 - **When the KetJS version changes:** read `upgrading.md` and `release-notes.md` for every version
   between the old and the new one.
+- **When using experimental APIs:** read the compatibility policy in `api.md`. Mirror, island stores,
+  form actions and edit sessions, and agent capability descriptors may change in minor releases.
+  Check the consumer's pinned version and review `upgrading.md` before upgrading it.
 - If the task matches no row below, read `index.md` and `api.md` to find the page. Do not guess.
 
 | Area | Pages |
