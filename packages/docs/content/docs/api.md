@@ -72,6 +72,7 @@ Permission types include `ModulePermissionsDef`, `PermissionBundleDef`, `Permiss
 | `NAVIGATION_HEADER`, `NAVIGATION_VERSION`, `NAVIGATION_TYPE` | Fragment navigation protocol constants. |
 | `json`, `text`, `bytes`, `streamed`, `raw` | Create typed non-page response bodies. |
 | `withHeaders` | Add headers without discarding a response body's type. |
+| `cspNonce` | Read the current request's nonce for a trusted script element under the default CSP. |
 | `multipart` | Parse bounded multipart input. |
 | `assertForm`, `invalidForm`, `FormValidationError` | Enforce form schemas and produce structured HTTP 422 failures. |
 | `issuesFromFieldErrors` | Bridge changeset field errors into the shared validation issue contract. |
@@ -87,7 +88,9 @@ Permission types include `ModulePermissionsDef`, `PermissionBundleDef`, `Permiss
 Related types include `Fn`, `FnContext`, `CallResult`, `Effect`, `PolicyDecision`,
 `PolicyDenialEvidence`, `Job`, `JobContext`, `ServeSpec`,
 `ServeContext`, `BootedDeployment`, `BootedRuntime`, `BootedWorker`, `Route`, `RouteParams`, `ResponseBody`, and
-`RouteResult`. `FnReturns`, `HttpRouteGroup`, `HttpEndpoint`, `HttpBindingSpec`, `HttpBindingMeta`,
+`RouteResult`. `SecurityHeaders`, `HttpRouteEntry` and `CorsPolicy` describe the [HTTP security
+options](/docs/deployment/#http-security-headers) and [cross-origin route policies](/docs/http/#cross-origin-browser-access).
+`FnReturns`, `HttpRouteGroup`, `HttpEndpoint`, `HttpBindingSpec`, `HttpBindingMeta`,
 `HttpRouteContract`, `HttpContractEntry`, and `HttpOpenApiOptions` describe HTTP bindings and contracts. `ReportDef` and `ComposedReport` describe business-owned print declarations in the manifest.
 
 ### Sessions, streams, queues, and integration effects

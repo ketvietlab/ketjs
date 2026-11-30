@@ -88,6 +88,48 @@ const app = defineDeployment({
 Prefer module routes when install state should control availability. Keep deployment health and
 application-level orchestration in `serve.routes`.
 
+## Cross-origin browser access
+
+KetJS emits CORS headers only for routes that declare a policy. Use `cors` on a module route or on
+the `{ handler, cors }` form of an app route. An HTTP binding can inherit `cors` from its
+`httpRoutes()` group, replace it on an endpoint, or use `cors: false` to opt that endpoint out.
+
+```ts
+// File: examples/catalogue/modules/catalogue-api.ts
+import { httpRoutes, json } from '@ketvietlab/ketjs'
+import type { RouteEntry } from '@ketvietlab/ketjs'
+
+const countries: RouteEntry = {
+  anonymous: true,
+  cors: { origins: ['https://shop.example.com'] },
+  handler: () => () => json(['VN', 'SG']),
+}
+
+export const routes = {
+  '/countries': countries,
+  ...httpRoutes(
+    { profile: 'catalogue', cors: { origins: ['https://shop.example.com'], headers: ['Authorization'] } },
+    { 'GET /orders': 'catalogue.listOrders', 'GET /backoffice': { call: 'catalogue.backoffice', cors: false } },
+  ),
+}
+```
+
+- `origins` takes exact serialized HTTP(S) origins, including a non-default port when needed. Use
+  `['*']` for any HTTP(S) origin without credentials. Origin `null` is refused. Composition rejects
+  `credentials: true` with `'*'`.
+- `methods` takes uppercase HTTP methods and defaults to `GET` on ordinary routes. For an HTTP
+  binding it defaults to the binding's one declared method, which is the only method it may allow.
+  `headers` lists the request headers the browser may ask to send and is case-insensitive.
+- A configured route answers a matching preflight with `204` before authentication or the handler.
+  A denied preflight returns `403`. Use `preflight: false` for a policy that grants simple requests
+  and refuses browser preflight. An `OPTIONS` request without the preflight headers is routed normally.
+- Actual requests go through the normal route, permissions and CSRF checks. A disallowed origin or
+  method receives no CORS grant. A session-authenticated HTTP binding still requires same-origin
+  writes. Use the deployment's explicit request identity mechanism for a cross-origin binding write.
+- Configured routes vary by `Origin`, and preflight also varies by requested method and headers.
+  Manage CORS through the policy on those routes. KetJS ignores `Access-Control-*` headers returned by
+  their handlers.
+
 ## `ServeContext`
 
 Route factories receive live runtime services:

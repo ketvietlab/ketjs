@@ -6,7 +6,7 @@ import { devIslandAssets, devIslandClient, serveDevIslandAsset } from './dev-isl
 import { createServer } from 'node:http'
 import { createHash, randomUUID } from 'node:crypto'
 import { pipeline } from 'node:stream/promises'
-import { isNavigationRequest, navigablePage } from './respond.ts'
+import { isMarkupType, isNavigationRequest, navigablePage } from './respond.ts'
 import type { RouteResult } from './respond.ts'
 import { readFile } from 'node:fs/promises'
 import { join, normalize, extname } from 'node:path'
@@ -14,6 +14,10 @@ import { fileURLToPath } from 'node:url'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { callFn } from './fn.ts'
 import { isJsonType, isSameOriginRequest } from './request.ts'
+import { applyCors, vary } from './cors.ts'
+import { createHttpSecurity } from './http-security.ts'
+import type { SecurityHeaders } from './http-security.ts'
+import { composeCors } from '../kernel/cors.ts'
 import { partitionTokens, tokensToCss } from '../theme/tokens.ts'
 import { createStreams, memoryStreamStore, streamsOf } from './stream.ts'
 import type { Streams } from './stream.ts'
@@ -21,7 +25,7 @@ import type { StreamStore } from './stream.ts'
 import { agentDescriptor } from '../agent/capabilities.ts'
 import { isDefectError, KetError } from '../kernel/errors.ts'
 import { FormValidationError } from './form.ts'
-import type { Adapter, Manifest, Scope } from '../types.ts'
+import type { Adapter, CorsPolicy, Manifest, Scope } from '../types.ts'
 import type { AdapterPool } from '../data/pool.ts'
 import { KetError as KetErr } from '../kernel/errors.ts'
 import type { ThemeRuntime } from '../theme/render.ts'
@@ -36,6 +40,7 @@ import type { WebSocketPeer } from './websocket.ts'
 import type { Duplex } from 'node:stream'
 
 type HttpRoute = (url: URL, req: IncomingMessage, params: RouteParams) => Promise<RouteResult> | RouteResult
+export type HttpRouteEntry = HttpRoute | { handler: HttpRoute; cors?: CorsPolicy }
 
 /**
  * What an error means over HTTP.
@@ -98,6 +103,7 @@ export type ServeOpts = {
   /** Immutable deployment identifier used to reject stale browser runtimes. */
   buildId?: string
   port?: number
+  securityHeaders?: SecurityHeaders
   /** Defaults to a table on the deployment adapter; swap for memory on a single instance. */
   streamStore?: StreamStore
   /**
@@ -196,7 +202,7 @@ export type ServeOpts = {
   /** Static file mounts. One fixed directory, or a resolver that answers per request. */
   assets?: AssetMount | AssetMount[]
   /** Extra routes, matched before the theme takes the request. */
-  routes?: Record<string, HttpRoute>
+  routes?: Record<string, HttpRouteEntry>
   pageRender?: (scope: Record<string, unknown>) => RouteResult | null
   pageScope?: (url: URL, req: IncomingMessage) => Record<string, unknown> | Promise<Record<string, unknown>>
   /**
@@ -300,7 +306,6 @@ const contentType = (type: string): string => {
   return textual && !lower.includes('charset=') ? `${type}; charset=utf-8` : type
 }
 
-const islandScript = '<script type="module" src="/_ket/islands.js"></script>'
 const viewRuntimeUrl = '/_ket/view/index.js'
 const TOKENS_PATH = '/_ket/tokens.css'
 const tokensLink = `<link rel="stylesheet" href="${TOKENS_PATH}">`
@@ -323,7 +328,7 @@ const withThemeTokens = (body: string, css: string): string => {
     : body.slice(0, closingHead) + tokensLink + body.slice(closingHead)
 }
 
-const bootstrapDocument = (body: string, force = false): string => {
+const bootstrapDocument = (body: string, nonce: string | undefined, force = false): string => {
   const isDocument = body.includes('</body>') || /<!doctype html|<html(?:\s|>)/i.test(body)
   if (
     ((!force || !isDocument) &&
@@ -333,6 +338,8 @@ const bootstrapDocument = (body: string, force = false): string => {
     body.includes('src="/_ket/islands.js"')
   )
     return body
+  const nonceAttribute = nonce === undefined ? '' : ` nonce="${nonce}"`
+  const islandScript = `<script type="module" src="/_ket/islands.js"${nonceAttribute}></script>`
   const closingBody = body.lastIndexOf('</body>')
   return closingBody < 0
     ? body + islandScript
@@ -705,32 +712,35 @@ globalThis.__ketNavigation = { ...navigation, applyFragments, islands }
 const send = async (
   res: ServerResponse,
   result: RouteResult,
-  buildId?: string,
-  forceBootstrap = false,
+  security: ReturnType<typeof createHttpSecurity>,
+  options: {
+    nonce?: string
+    buildId?: string
+    forceBootstrap?: boolean
+    cors?: boolean
+  },
 ): Promise<void> => {
+  const { nonce, buildId, forceBootstrap, cors } = options
+  res.setHeader('content-type', contentType(result.type ?? 'text/html'))
+  if (buildId !== undefined) res.setHeader('x-ket-build', buildId)
+  for (const [name, value] of Object.entries(result.headers ?? {})) {
+    const lower = name.toLowerCase()
+    if (cors && lower.startsWith('access-control-')) continue
+    if (lower === 'vary') vary(res, value)
+    else res.setHeader(name, value)
+  }
+  if (isMarkupType(String(res.getHeader('content-type')))) security.protectMarkup(res, nonce)
+
+  res.writeHead(result.status ?? 200)
   if (typeof result.body === 'string' || result.body instanceof Uint8Array) {
     const body =
       typeof result.body === 'string' &&
-      (result.type ?? 'text/html').toLowerCase().startsWith('text/html') &&
-      (forceBootstrap ||
-        result.body.includes('<ket-island') ||
-        result.body.includes('data-ket-island') ||
-        result.body.includes('data-ket-slot='))
-        ? bootstrapDocument(result.body, forceBootstrap)
+      String(res.getHeader('content-type')).toLowerCase().startsWith('text/html')
+        ? bootstrapDocument(result.body, nonce, forceBootstrap)
         : result.body
-    res.writeHead(result.status ?? 200, {
-      'content-type': contentType(result.type ?? 'text/html'),
-      ...(buildId === undefined ? {} : { 'x-ket-build': buildId }),
-      ...result.headers,
-    })
     res.end(body)
     return
   }
-  res.writeHead(result.status ?? 200, {
-    'content-type': contentType(result.type ?? 'text/html'),
-    ...(buildId === undefined ? {} : { 'x-ket-build': buildId }),
-    ...result.headers,
-  })
   // pipeline owns backpressure and destroys the source when the client disappears.
   // Awaiting 'drain' by hand never settles on an abort — the response emits only
   // 'close' — which hung the handler and leaked one fd per cancelled download.
@@ -857,7 +867,15 @@ export async function createKetServer(o: ServeOpts) {
 
   // Compile once: matching stays cheap per request, and an ambiguous surface is
   // refused before the server starts rather than depending on object insertion order.
-  const matchRoute = compileRoutes(o.routes ?? {})
+  const matchRoute = compileRoutes(
+    Object.fromEntries(
+      Object.entries(o.routes ?? {}).map(([path, entry]) => {
+        const { handler, cors } = typeof entry === 'function' ? { handler: entry } : entry
+        return [path, { handler, cors: cors === undefined ? undefined : composeCors(cors, path) }]
+      }),
+    ),
+  )
+  const security = createHttpSecurity(o.securityHeaders)
 
   // Per-request database resolution. The single-adapter case is the same code path
   // with a resolver that always answers the same thing.
@@ -955,9 +973,8 @@ export async function createKetServer(o: ServeOpts) {
   const devIslands = devIslandAssets(process.env)
   const server = createServer({ shouldUpgradeCallback: isWebSocketUpgrade }, async (req, res) => {
     const started = Date.now()
-    // Every response states its type and asks the browser not to guess another:
-    // an upload served as text/plain must never be sniffed into HTML.
-    res.setHeader('x-content-type-options', 'nosniff')
+    for (const [name, value] of Object.entries(security.headers(req))) res.setHeader(name, value)
+    const nonce = security.start(req)
     // The route pattern, never the pathname: a raw path carries record ids and a
     // query string, which is how customer data reaches a log aggregator. An
     // unmatched path stays unnamed for the same reason — the status already says
@@ -1050,8 +1067,15 @@ export async function createKetServer(o: ServeOpts) {
       const matched = matchRoute(url.pathname)
       if (matched) {
         route = matched.path
-        const r = await matched.value(url, req, matched.params)
-        return await send(res, r, buildId, forceBrowserBootstrap)
+        const { handler, cors } = matched.value
+        if (cors && applyCors(req, res, cors)) return
+        const result = await handler(url, req, matched.params)
+        return await send(res, result, security, {
+          nonce,
+          buildId,
+          forceBootstrap: forceBrowserBootstrap,
+          cors: cors !== undefined,
+        })
       }
 
       // Framework endpoints name themselves: the paths are fixed, so there is no
@@ -1280,7 +1304,8 @@ export async function createKetServer(o: ServeOpts) {
             privatePage
               ? { ...presented, headers: { ...presented.headers, ...PRIVATE_PAGE_HEADERS } }
               : presented,
-            buildId,
+            security,
+            { nonce, buildId },
           )
         const pageRegion = o.pageRegion
         if (pageRegion && isNavigationRequest(req)) {
@@ -1297,13 +1322,17 @@ export async function createKetServer(o: ServeOpts) {
             privatePage
               ? { ...fragment, headers: { ...fragment.headers, ...PRIVATE_PAGE_HEADERS } }
               : fragment,
-            buildId,
+            security,
+            { nonce, buildId },
           )
         }
         const fullHtml = bootstrapDocument(
           withThemeTokens(theme.renderRegion('layout', scope), theme.tokensCss),
+          nonce,
           forceBrowserBootstrap,
         )
+        if (privatePage) res.setHeader('cache-control', PRIVATE_PAGE_HEADERS['cache-control'])
+        security.protectMarkup(res, nonce)
         // The navigation fragment above stays 200: the client router treats any other status
         // as a refused navigation, where a missing page should still render its message.
         res.writeHead(scope['missing'] === true ? 404 : 200, {
@@ -1343,6 +1372,7 @@ export async function createKetServer(o: ServeOpts) {
         // fallback is the JSON that was always there.
         const page = await o.renderErrorPage({ code, status, url: requestUrl(req), req }).catch(() => null)
         if (page !== null) {
+          security.protectMarkup(res, nonce)
           res.writeHead(status, { 'content-type': 'text/html; charset=utf-8' })
           return res.end(page)
         }
@@ -1409,7 +1439,7 @@ export async function createKetServer(o: ServeOpts) {
         )
       }
       route = matched.path
-      const result = await matched.value(url, req, matched.params)
+      const result = await matched.value.handler(url, req, matched.params)
       if (!result.webSocket) {
         status = result.status ?? 200
         const body = typeof result.body === 'string' || result.body instanceof Uint8Array ? result.body : ''

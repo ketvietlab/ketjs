@@ -207,6 +207,13 @@ For a domain refusal that is not a conflict (a rule says no), write it one way:
 - Answer with the response helpers. `text()`, `bytes()` and `streamed()` refuse markup types (HTML, SVG,
   XML, every `+xml`). Markup goes through `raw(value, { type })`, and you escape every value yourself.
 - Build HTML through safe HTML. Never concatenate user data into markup.
+- KetJS sets frame protection and HTTPS-only HSTS by default. Its markup CSP gives each response a
+  new nonce, wires the island bootstrap automatically, and prevents caching with `no-store`. Use
+  `cspNonce(req)` for trusted app scripts. When upgrading, check existing scripts, frames, external
+  resources and TLS proxy configuration against [HTTP security headers](https://ketjs.dev/docs/deployment/#http-security-headers).
+- Grant [cross-origin access](https://ketjs.dev/docs/http/#cross-origin-browser-access) only on the
+  route or HTTP binding that needs it. Use an exact origin allowlist when credentials are needed.
+  Session-authenticated binding writes still go through their same-origin CSRF check.
 
 ## 11. Browser state: every piece of state has one owner
 

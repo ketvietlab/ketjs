@@ -120,6 +120,13 @@ to fail on token conflict warnings too. `compose()` binds function and job handl
 The server returned by `await createKetServer(...)` accepts `listen(port, host)`. The optional
 `host` is passed to Node. Pass `0` as the port to let Node select an ephemeral port.
 
+KetJS supplies default frame protection and an HTTPS-only HSTS header. Its markup CSP uses a
+new nonce for each response, including island bootstraps. Use `cspNonce(req)` for trusted
+application scripts and configure `serve.securityHeaders` for TLS termination or directive
+overrides. CORS is opt-in on individual routes and `httpRoutes()` bindings. See the
+[deployment guide](https://ketjs.dev/docs/deployment/#http-security-headers) and
+[HTTP guide](https://ketjs.dev/docs/http/#cross-origin-browser-access) for policies and upgrade steps.
+
 The built-in adapters prepare queue and idempotency tables on first use for each open
 database connection or pool. Transactions reuse that setup after it commits, while jobs
 and idempotency records still use the connection of the transaction that writes them.
