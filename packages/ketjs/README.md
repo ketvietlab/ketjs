@@ -147,6 +147,10 @@ queries and job attempts. Incoming W3C trace context follows function calls into
 and is restored by the worker. See the [logging guide](https://ketjs.dev/docs/logging/#lifecycle-tracing)
 for the event contract and an OpenTelemetry attachment.
 
+For outbound email, use `smtpTransport()` from `@ketvietlab/ketjs/smtp` in `serve.openTransport`.
+It supports STARTTLS and implicit TLS without adding dependencies. See the
+[SMTP transport guide](../docs/content/docs/integrations.md#smtp-transport) for configuration and receipts.
+
 ## Generate API contracts
 
 `ket openapi --deployment NAME --out openapi/NAME.json` generates an OpenAPI 3.1 document from the compiled

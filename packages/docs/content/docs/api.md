@@ -15,6 +15,7 @@ from documented package entrypoints; deep imports into `dist/` or `src/` are imp
 | --- | --- |
 | `@ketvietlab/ketjs` | Framework composition, server, data, jobs, sessions, integrations, and selected view helpers. |
 | `@ketvietlab/ketjs/pdf` | Report-safe KTL compilation, constrained markup, HTML preview, fonts, and PDF rendering. |
+| `@ketvietlab/ketjs/smtp` | Server-side outbound email over verified TLS with optional SMTP authentication. |
 | `@ketvietlab/ketjs/theme` | Theme compilation and presentation helpers without the wider server API. |
 | `@ketvietlab/ketjs/testing` | Isolated headless applications, test clients, cookie jars, and fixture types. |
 | `@ketvietlab/ketjs-view` | Browser-safe signals, rendering, SSR, hydration, and islands. |
@@ -212,6 +213,12 @@ import {
 ```
 
 It also exports `LAYER_ORDER` and the `Compiled`, `Filter`, `Scope`, and `Joints` types.
+
+## `@ketvietlab/ketjs/smtp`
+
+`smtpTransport(options: SmtpTransportOptions)` creates an `OutboundTransport` for use in
+`serve.openTransport`. See [SMTP transport](/docs/integrations/#smtp-transport) for deployment
+configuration and delivery semantics.
 
 ## `@ketvietlab/ketjs/testing`
 

@@ -211,6 +211,9 @@ For a domain refusal that is not a conflict (a rule says no), write it one way:
   identity.
 - Keep the input small: store payloads in models or storage, and enqueue references.
 - Declare every data, enqueue, storage and transport effect. Check the abort signal during long work.
+- Configure built-in SMTP with `smtpTransport()` from `@ketvietlab/ketjs/smtp` in `serve.openTransport`.
+  Keep credentials in deployment secrets and plan for duplicate delivery on retry. See the SMTP section
+  of `integrations.md` for TLS, authentication, and receipt behavior.
 - `uniqueKey` coalesces **active** jobs with the same name and key in the same company. A job that
   re-enqueues itself with its own `uniqueKey` is merged into itself and the chain stops. Use a schedule
   for recurring work.

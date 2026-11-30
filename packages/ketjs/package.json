@@ -42,6 +42,10 @@
       "types": "./dist/pdf/index.d.ts",
       "default": "./dist/pdf/index.js"
     },
+    "./smtp": {
+      "types": "./dist/smtp/index.d.ts",
+      "default": "./dist/smtp/index.js"
+    },
     "./testing": {
       "types": "./dist/testing.d.ts",
       "default": "./dist/testing.js"
