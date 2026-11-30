@@ -103,9 +103,9 @@ docker run -d --name my-app-http -p 127.0.0.1:3000:3000 \
 ```
 
 The default command runs `ket serve` against `dist/ket.workspace.js` with `HOST=0.0.0.0` and
-`PORT=3000`. The image health check temporarily probes the TCP listener on `127.0.0.1:$PORT`.
-Switch it to the built-in readiness endpoint once that endpoint is available. Set `PORT` in the
-container environment and adjust port publishing if the app uses a different HTTP port.
+`PORT=3000`. The image health check expects HTTP 200 from `/_ket/health/ready` on
+`127.0.0.1:$PORT`. Set `PORT` in the container environment and adjust port publishing if the app
+uses a different HTTP port.
 
 For the session starter, export a stable `KET_SECRET` through your secret manager and add
 `--env KET_SECRET` before the image name when starting the HTTP role. Once that role is healthy,
@@ -259,19 +259,43 @@ objects once they are older than any request could take.
 
 ## Health and graceful shutdown
 
-Expose a small application route for readiness, for example:
+Point your HTTP orchestrator probes at the built-in endpoints:
+
+| Probe | Path | When it returns 200 |
+| --- | --- | --- |
+| Liveness | `/_ket/health/live` | The process can answer HTTP. |
+| Readiness | `/_ket/health/ready` | Composition and boot have finished, the listener is open, and any configured check passes. |
+
+The process opens its listener after boot. Readiness returns 503 once shutdown starts on any
+request the listener can still answer. Both endpoints accept `GET` and `HEAD`, send
+`Cache-Control: no-store`, and bypass authentication, rate limiting, and tenant resolution. Their
+GET bodies contain only `{ "ok": true }` or `{ "ok": false }`. Existing callers of `/_ket/health`
+can continue to use the deployment and tenant diagnostic route.
+
+Readiness can also check a deployment-wide dependency. For example, use the deployment's open
+datastore adapter to run a lightweight query:
 
 ```ts
-// File: src/app.ts
+// File: src/deployment.ts
 serve: {
-  routes: () => ({
-    '/health': () => json({ ok: true }),
-  }),
+  readiness: {
+    timeoutMs: 500,
+    async check({ adapter }) {
+      if (!adapter) return false
+      await adapter.exec('SELECT 1')
+      return true
+    },
+  },
 }
 ```
 
-Readiness should prove that the process has completed composition and boot. Add a datastore check only if
-the orchestrator's request rate will not overload a dependency during an incident.
+`serve.readiness.check` receives the adapter and an `AbortSignal`. In a tenant fleet, `adapter` is
+`null`. Check a shared dependency through a deployment-owned client in that case. Return `true`
+when ready. A `false` result, a thrown error, or a timeout produces the same 503 response. The
+timeout defaults to 1000 ms. KetJS aborts the signal on timeout and shutdown so a supporting
+driver can cancel its query. Concurrent probes share a check, and a timed-out check must settle
+before KetJS starts another. Keep the probe interval and the cost of the query low enough to
+handle repeated health checks during a datastore outage.
 
 On shutdown:
 

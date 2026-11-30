@@ -52,16 +52,17 @@ Routes default to requiring a session. Public endpoints must opt in:
 ```tsx
 // File: src/modules/order/routes.tsx
 routes: {
-  '/health': {
+  '/shipping-policy': {
     anonymous: true,
-    handler: () => () => json({ ok: true }),
+    handler: () => () => json({ dispatchDays: 2 }),
   },
 }
 ```
 
-Use anonymous exposure only for routes that truly precede identity: health checks, login, provider
-callbacks, and deliberately public content. The functions called by an anonymous route must also be
-declared `anonymous: true`.
+Use anonymous exposure only for routes that truly precede identity, such as login, provider callbacks,
+and deliberately public content. The functions called by an anonymous route must also be declared
+`anonymous: true`. Use the [built-in HTTP health probes](/docs/deployment/#health-and-graceful-shutdown)
+at `/_ket/health/live` and `/_ket/health/ready` for platform liveness and readiness checks.
 
 ## App-level routes
 
@@ -85,8 +86,8 @@ const app = defineDeployment({
 })
 ```
 
-Prefer module routes when install state should control availability. Keep deployment health and
-application-level orchestration in `serve.routes`.
+Prefer module routes when install state should control availability. Keep application-level
+orchestration in `serve.routes`.
 
 ## Cross-origin browser access
 

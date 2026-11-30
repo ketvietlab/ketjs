@@ -21,6 +21,8 @@ import { callFn } from './fn.ts'
 import { globalScope, scopesByCompany } from './ctx.ts'
 import { createKetServer } from './http.ts'
 import type { HttpRouteEntry } from './http.ts'
+import { LIVENESS_PATH, READINESS_PATH } from './health.ts'
+import type { ReadinessOptions } from './health.ts'
 import { cspNonce } from './http-security.ts'
 import type { SecurityHeaders } from './http-security.ts'
 import { assertSessionContext, createSessions, dbSessionStore, scopeForSession } from './session.ts'
@@ -308,6 +310,8 @@ export type ServeSpec = {
    * connections. Defaults to 10 seconds; set it below the platform's grace period.
    */
   shutdownGraceMs?: number
+  /** Optional dependency check for the built-in HTTP readiness probe. */
+  readiness?: ReadinessOptions
   pages?: PagesSpec
   assets?: { prefix: string; dir: string }
   /** Immutable release/image identifier used to reject a stale browser runtime. */
@@ -1288,6 +1292,7 @@ export async function bootDeploymentFromSpec(
     adapter,
     log: logger,
     ...(serve.shutdownGraceMs === undefined ? {} : { shutdownGraceMs: serve.shutdownGraceMs }),
+    ...(serve.readiness === undefined ? {} : { readiness: serve.readiness }),
     ...(serve.buildId === undefined ? {} : { buildId: serve.buildId }),
     ...(serve.securityHeaders === undefined ? {} : { securityHeaders: serve.securityHeaders }),
     ...(serve.streamStore ? { streamStore: serve.streamStore } : {}),
@@ -1593,6 +1598,8 @@ export async function bootDeploymentFromSpec(
     const rows = [
       ...[...paths].map(([p, label]) => [label, at + p]),
       ['health', `${at}/_ket/health`],
+      ['liveness', at + LIVENESS_PATH],
+      ['readiness', at + READINESS_PATH],
       ['agent descriptor', `${at}/_ket/agent`],
       ['', ''],
       [

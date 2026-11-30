@@ -18,10 +18,9 @@ RUN install -d -o node -g node /app/.ket
 USER node
 EXPOSE 3000
 
-# Temporary TCP check for serve. Replace it with the KetJS readiness endpoint when available.
-# Disable this listener check for worker containers, which have no HTTP listener.
+# Disable this HTTP readiness check for worker containers, which have no HTTP listener.
 HEALTHCHECK --interval=30s --timeout=3s --start-period=10s \
-  CMD ["node", "-e", "const socket = require('node:net').connect(Number(process.env.PORT), '127.0.0.1'); socket.once('connect', () => socket.destroy()).once('error', () => process.exit(1))"]
+  CMD ["node", "-e", "fetch('http://127.0.0.1:' + process.env.PORT + '/_ket/health/ready', { redirect: 'error', signal: AbortSignal.timeout(2500) }).then(response => process.exit(response.status === 200 ? 0 : 1), () => process.exit(1))"]
 
 ENTRYPOINT ["node", "node_modules/.bin/ket"]
 CMD ["serve", "--workspace", "dist/ket.workspace.js"]
