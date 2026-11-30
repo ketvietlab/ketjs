@@ -650,6 +650,7 @@ export type ServeContext = {
 ### packages/ketjs/dist/server/boot.d.ts — ServeSpec
 export type ServeSpec = {
     shutdownGraceMs?: number;
+    readiness?: ReadinessOptions;
     pages?: PagesSpec;
     assets?: {
         prefix: string;
@@ -757,6 +758,15 @@ export type CallResult = {
     writes: WriteRecord[];
     dryRun: boolean;
     replayed?: boolean;
+};
+
+### packages/ketjs/dist/server/health.d.ts — ReadinessOptions
+export type ReadinessOptions = {
+    check: (context: {
+        adapter: Adapter | null;
+        signal: AbortSignal;
+    }) => boolean | Promise<boolean>;
+    timeoutMs?: number;
 };
 
 ### packages/ketjs/dist/server/http-security.d.ts — SecurityHeaders
