@@ -1,11 +1,9 @@
 ---
 title: Release notes
-description: KetJS {{VERSION}} adds source development with selective island builds and reuses the composed manifest at runtime startup.
+description: KetJS {{VERSION}} release notes, 1.0 upgrade changes and earlier package releases.
 group: Project evolution
 order: 1
 ---
-
-<span id="current-release"></span>
 
 ## Current release
 
@@ -15,17 +13,22 @@ KetJS releases five packages together: View, View Tools, Create View, the core f
 
 KetSuite, its design system, Flow and website clients are maintained and released from the KetSuite source. They are consumers of the framework rather than packages built in this repository.
 
-## What {{VERSION}} adds
-
-- **Source development from KetJS.** The generated `npm run dev` runs `ket dev --source`, checks TypeScript incrementally, and keeps the running server on a failed check or island build. A cold island build error still permits the server to render HTML. See [Development islands](/ketjs/quick-start/#development-islands). ([#717](https://github.com/ketvietlab/ketjs/pull/717), [#720](https://github.com/ketvietlab/ketjs/pull/720))
-- **Selective island builds.** View Tools reads `ket.dev.json` and keeps a separate dependency graph per island. An edit rebuilds the affected entries. Browser-only edits remount affected islands in place; server and shared-source edits restart the runtime. `ket-view islands` writes the production bundles. ([#717](https://github.com/ketvietlab/ketjs/pull/717))
-- **Runtime startup.** `ket serve` and `ket worker` reuse the composed deployment manifest from workspace validation. ([#716](https://github.com/ketvietlab/ketjs/pull/716))
-
 Use [npm](https://www.npmjs.com/package/@ketvietlab/ketjs) and the [{{VERSION}} GitHub release](https://github.com/ketvietlab/ketjs/releases/tag/v{{VERSION}}) for the coordinated packages and release status.
 
 ## 1.0 behavior changes
 
+See [Changes in 1.0](/docs/upgrading/#changes-in-1-0) for the release candidate's compatibility
+changes, new deployment defaults and datastore upgrade steps.
+
 - **HTTP diagnostics are development-only.** In production, `/_ket/agent` and `/_ket/manifest` return 404, and `/_ket/health` returns only `{ "ok": true }`. Use `ket agent` and `ket manifest` to inspect the workspace and use `/_ket/health/live` and `/_ket/health/ready` for platform probes. See [Framework diagnostics](/docs/http/#framework-diagnostics).
+
+<span id="what-0-9-0-adds"></span>
+
+## Previous release 0.9.0
+
+- **Source development from KetJS.** The generated `npm run dev` runs `ket dev --source`, checks TypeScript incrementally, and keeps the running server on a failed check or island build. A cold island build error still permits the server to render HTML. See [Development islands](/ketjs/quick-start/#development-islands). ([#717](https://github.com/ketvietlab/ketjs/pull/717), [#720](https://github.com/ketvietlab/ketjs/pull/720))
+- **Selective island builds.** View Tools reads `ket.dev.json` and keeps a separate dependency graph per island. An edit rebuilds the affected entries. Browser-only edits remount affected islands in place; server and shared-source edits restart the runtime. `ket-view islands` writes the production bundles. ([#717](https://github.com/ketvietlab/ketjs/pull/717))
+- **Runtime startup.** `ket serve` and `ket worker` reuse the composed deployment manifest from workspace validation. ([#716](https://github.com/ketvietlab/ketjs/pull/716))
 
 <span id="current-release-0-8-2"></span>
 <span id="what-0-8-2-fixes"></span>
@@ -146,9 +149,14 @@ The 0.3.0 history is recorded in its [GitHub release](https://github.com/ketviet
 
 Server markup must be hydrated by the same ketjs-view version and the same JSX build that rendered it, so deploy server and client together.
 
-## Preview stability
+<span id="preview-stability"></span>
 
-The current `{{VERSION}}` release is preview software. Read the [upgrade guide](/docs/upgrading/) before updating existing application code or datastores. A shared package version does not guarantee that an application upgrade needs no migration.
+## Release candidate stability
+
+The 1.0 release candidate is a prerelease for verifying application and deployment compatibility.
+Pin the same exact candidate version across the framework packages you use. Review the
+[upgrade guide](/docs/upgrading/) and rehearse application and datastore changes in staging.
+See the [support policy](/docs/support-policy/) for the compatibility commitments of stable 1.x releases.
 
 ## Track changes
 
