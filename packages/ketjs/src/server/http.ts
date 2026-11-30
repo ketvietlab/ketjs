@@ -1334,7 +1334,8 @@ export async function createHttpServer(o: ServeOpts, development: boolean) {
         )
       }
 
-      if (o.theme && !frameworkPath) {
+      // A production theme's page fallback must not turn a missing framework route into a page.
+      if (o.theme && (development || !frameworkPath)) {
         const theme = await resolveTheme(url, req)
         if (!theme) {
           res.writeHead(404, { 'content-type': 'text/plain' })

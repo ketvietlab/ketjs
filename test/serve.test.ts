@@ -8,6 +8,7 @@ import {
   createKetServer,
   defineDeployment,
   defineModule,
+  defineTheme,
   readConfig,
   from,
   eq,
@@ -255,6 +256,34 @@ test('test deployments enable HTTP diagnostics by default', async (t) => {
   const health = await fetch(deployment.baseUrl + '/_ket/health')
   assert.equal(health.status, 200)
   assert.equal((await health.json()).deployment, 'notesapp')
+})
+
+test('boot: a theme fallback cannot render missing framework routes in production', async (t) => {
+  const app = defineDeployment({
+    name: 'themed_diagnostics',
+    modules: [],
+    theme: defineTheme({
+      name: 'diagnostics_theme',
+      templates: { layout: '<html><body>Theme fallback</body></html>' },
+    }),
+  })
+  for (const mode of ['0', '1']) {
+    await t.test(`KET_DEV=${mode}`, async (t) => {
+      const booted = await bootDeployment(app, { env: { ...memory, KET_DEV: mode }, port: 0 })
+      t.after(() => booted.close())
+      const get = (path: string) => fetch(`http://127.0.0.1:${booted.port}${path}`)
+      const page = await get(mode === '1' ? '/_ket/absent' : '/about')
+      assert.equal(page.status, 200)
+      assert.match(await page.text(), /Theme fallback/)
+      if (mode === '1') return
+
+      for (const path of ['/_ket/agent', '/_ket/manifest', '/_ket/absent']) {
+        const response = await get(path)
+        assert.equal(response.status, 404)
+        assert.deepEqual(await response.json(), { code: 'E_NOT_FOUND', message: `no route for ${path}` })
+      }
+    })
+  }
 })
 
 test('boot: an absent development branch header keeps branch reads unrestricted', async () => {
