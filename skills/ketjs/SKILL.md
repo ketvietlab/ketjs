@@ -73,6 +73,10 @@ rendering sources follow the server restart path.
 `ket serve` binds to `127.0.0.1` by default. Set `HOST=0.0.0.0` when a deployment needs to listen
 on all IPv4 interfaces. See `cli-config.md` and `deployment.md` for runtime configuration.
 
+For `ket new` containers, follow **Containerize a scaffolded application** in `deployment.md`.
+Build one image from the npm lockfile for both roles. The generated image defaults to `serve` and
+sets `HOST=0.0.0.0`. Override the command for `worker` and disable the HTTP listener health check.
+
 ## 1. One helper per need, per consumer
 
 - A consumer keeps **one** shared helper for each recurring need: building a refusal result, rolling

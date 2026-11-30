@@ -28,6 +28,9 @@ npm run dev
 The generated project uses SQLite by default, contains a real module and integration test, and runs
 at `http://127.0.0.1:3000`.
 
+Both starters include a `Dockerfile` and `.dockerignore`. Build one image for the HTTP and worker
+roles using the [container deployment recipe](../docs/content/docs/deployment.md#containerize-a-scaffolded-application).
+
 `npm run dev` uses `ket dev --source` with incremental TypeScript checks. Add
 `ket.dev.json` to declare browser island source entries. KetJS rebuilds the entries affected
 by an edit and refreshes mounted islands for changes scoped to `browserOnly` paths.

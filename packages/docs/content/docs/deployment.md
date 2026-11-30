@@ -83,6 +83,61 @@ Keep HTTP and worker deployments on the same release artifact during a schema or
 If a rolling deployment allows old and new code to overlap, make database and payload changes backward
 compatible for that interval.
 
+## Containerize a scaffolded application
+
+`ket new` generates a multi-stage `Dockerfile` and `.dockerignore` for both starters. The build
+uses an official Node image pinned to the framework's `.nvmrc` version, installs from the lockfile,
+and compiles the workspace to ESM. The final image runs as the `node` user with `dist/`,
+`package.json`, and production dependencies. Generate and commit the npm lockfile before building.
+
+Build the image and start the HTTP role on a single Docker host with a named volume for SQLite
+and local storage.
+
+```bash
+# Run from: ./my-app
+npm install --package-lock-only
+docker build -t my-app:local .
+docker volume create my-app-data
+docker run -d --name my-app-http -p 127.0.0.1:3000:3000 \
+  --mount source=my-app-data,target=/app/.ket my-app:local
+```
+
+The default command runs `ket serve` against `dist/ket.workspace.js` with `HOST=0.0.0.0` and
+`PORT=3000`. The image health check temporarily probes the TCP listener on `127.0.0.1:$PORT`.
+Switch it to the built-in readiness endpoint once that endpoint is available. Set `PORT` in the
+container environment and adjust port publishing if the app uses a different HTTP port.
+
+For the session starter, export a stable `KET_SECRET` through your secret manager and add
+`--env KET_SECRET` before the image name when starting the HTTP role. Once that role is healthy,
+create the first account with a one-shot container mounted on the same volume:
+
+```bash
+# Run from: ./my-app
+docker run --rm -i --mount source=my-app-data,target=/app/.ket \
+  my-app:local provision auth.addUser --workspace dist/ket.workspace.js --input -
+```
+
+Supply a JSON object with `login` and `password` over standard input. The password must contain
+at least 15 characters. Pipe the JSON from your secret manager, or enter it and press Ctrl-D to
+end input. The account is then available to the HTTP role for sign-in. See
+[Authentication starter](/docs/auth-starter/) for the sign-in flow.
+
+Once the HTTP role is healthy, start the worker from the same image by overriding the command.
+The starter declares a `default` queue with concurrency 1. The worker has no HTTP listener, so
+disable the image health check for that container.
+
+```bash
+# Run from: ./my-app
+docker run -d --name my-app-worker --no-healthcheck \
+  --mount source=my-app-data,target=/app/.ket \
+  my-app:local worker --workspace dist/ket.workspace.js
+```
+
+Both roles must use the same datastore. For replicas across hosts, configure a shared external
+datastore and storage backend. Inject runtime configuration when creating the containers, including
+a stable `KET_SECRET` for the session starter. For bind mounts, give the image's `node` user
+write access to `/app/.ket`.
+
 ## Required production decisions
 
 Before starting traffic, decide and configure:
