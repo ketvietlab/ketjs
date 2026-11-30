@@ -55,13 +55,17 @@ in the same change.
   every manifest and the documented requirement in one release. Run
   `node tools/node-security.mjs --strict-engines` after changing either.
 - Apply the quality contracts in `.github/workflows/verify.yml` (format, lint, terminology, build,
-  dependency boundaries, and types) within the local scope above. Report
+  dependency boundaries, public API snapshots, and types) within the local scope above. Report
   tools that require broader checks rather than silently expanding verification. Documentation-only
   changes require content and diff checks, not a runtime build or test suite.
 - List commands, results, the deployment boundary, and anything not verified in the pull request
   description. After review changes or a rebase, re-run checks affected by those changes.
 - The full suite runs in CI on promotion from `integration` into `develop` and on release pull
   requests into `master`. Keep that broad gate in CI; do not move it into routine local work.
+- When changing published declarations, run `npm run build` and `npm run api:snapshot:check`.
+  For an intentional change, regenerate with `npm run api:snapshot:update` after building, then
+  review and commit the diff under `api-snapshots/`. The check uses the declaration target in
+  each published package's export map and follows aliases to record their signatures.
 
 ## Coordinated versions and audit evidence
 

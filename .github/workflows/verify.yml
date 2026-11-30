@@ -53,6 +53,10 @@ jobs:
         uses: ./.github/actions/build
       - name: dependencies stay where they are declared
         run: node .build/tools/zero-dep-audit.js
+      - name: public API declarations match their snapshots
+        run: |
+          node --test tools/api-snapshot.test.mjs
+          npm run api:snapshot:check
       - name: types check
         uses: ./.github/actions/task-cache
         with:
