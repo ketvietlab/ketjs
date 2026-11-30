@@ -94,6 +94,9 @@ an ingress; otherwise all clients behind that ingress share a peer rate window. 
 and wildcard trust are not accepted. The edge must append or replace forwarding headers and the
 application listener must be reachable only through that edge. See the generated deployment guide.
 
+When updating a deployment with an existing datastore, follow the
+[persisted format contracts](https://ketjs.dev/docs/upgrading/#persisted-format-contracts).
+
 ## Install in an existing project
 
 ```bash

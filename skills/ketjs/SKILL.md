@@ -42,7 +42,9 @@ you read in the pull request description. A change whose author cannot name the 
   `rendering.md`, `view-effects-data.md`, `view-forms.md`, `form-actions.md`, `form-validation.md`,
   and, where the installed ketjs-view has them, `view-stores.md` and `view-mirror.md`.
 - **When the KetJS version changes:** read `upgrading.md` and `release-notes.md` for every version
-  between the old and the new one.
+  between the old and the new one. Use **Persisted format contracts** in `upgrading.md` when the
+  application needs existing migrations, sessions, durable jobs, idempotency records, or stream
+  cursors to remain readable.
 - If the task matches no row below, read `index.md` and `api.md` to find the page. Do not guess.
 
 | Area | Pages |
