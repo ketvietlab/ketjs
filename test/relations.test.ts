@@ -7,7 +7,6 @@ import {
   defineModule,
   from,
   migrateOne,
-  registerFunctions,
   schemaFromManifest,
   sqliteAdapter,
 } from '@ketvietlab/ketjs'
@@ -64,7 +63,6 @@ async function boot(): Promise<Adapter> {
   const db = sqliteAdapter()
   await db.open()
   await migrateOne(db, manifest)
-  registerFunctions([product])
   await db.run('INSERT INTO product_template (id, name) VALUES (?, ?)', ['t1', 'Áo thun'])
   await db.run('INSERT INTO product_template (id, name) VALUES (?, ?)', ['t2', 'Quần'])
   for (const [id, t, sku] of [
@@ -275,7 +273,6 @@ test('preload: children go through the scope, so a relation is not a way around 
   const db = sqliteAdapter()
   await db.open()
   await migrateOne(db, m)
-  registerFunctions([scoped])
 
   await callFn(
     'shop.seed',

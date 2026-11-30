@@ -9,7 +9,6 @@ import {
   defineModule,
   from,
   migrateOne,
-  registerFunctions,
   sqliteAdapter,
   json,
 } from '@ketvietlab/ketjs'
@@ -50,7 +49,6 @@ const boot = async (): Promise<{ adapter: Adapter; manifest: Manifest }> => {
   const adapter = sqliteAdapter()
   await adapter.open()
   await migrateOne(adapter, manifest)
-  registerFunctions([books])
   return { adapter, manifest }
 }
 

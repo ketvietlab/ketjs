@@ -1,13 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import {
-  callFn,
-  compose,
-  defineModule,
-  migrateOne,
-  registerFunctions,
-  sqliteAdapter,
-} from '@ketvietlab/ketjs'
+import { callFn, compose, defineModule, migrateOne, sqliteAdapter } from '@ketvietlab/ketjs'
 import type { Adapter, Row } from '@ketvietlab/ketjs'
 import { postgresAdapter } from '@ketvietlab/ketjs-postgres'
 import { adminUrl, live } from './postgres-live.ts'
@@ -40,7 +33,6 @@ const clock = defineModule({
 })
 
 const manifest = compose([clock], { headless: true })
-registerFunctions([clock])
 
 // An offset that is not UTC, so "did the write normalise" has a visible answer.
 const WRITTEN = { at: '2026-08-22T17:00:00+07:00', on: '2026-08-22', amount: '12.50', count: 3 }
