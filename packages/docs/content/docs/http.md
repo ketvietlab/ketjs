@@ -117,8 +117,9 @@ export const routes = {
 - `origins` takes exact serialized HTTP(S) origins, including a non-default port when needed. Use
   `['*']` for any HTTP(S) origin without credentials. Origin `null` is refused. Composition rejects
   `credentials: true` with `'*'`.
-- `methods` takes uppercase HTTP methods and defaults to `GET` on ordinary routes. For an HTTP
-  binding it defaults to the binding's one declared method, which is the only method it may allow.
+- `methods` takes uppercase HTTP methods and defaults to `GET` on ordinary routes. List `HEAD`
+  explicitly to grant cross-origin `HEAD` requests. An HTTP binding can allow only its own declared
+  method, which is also its default.
   `headers` lists the request headers the browser may ask to send and is case-insensitive.
 - A configured route answers a matching preflight with `204` before authentication or the handler.
   A denied preflight returns `403`. Use `preflight: false` for a policy that grants simple requests

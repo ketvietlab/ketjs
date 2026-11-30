@@ -11,6 +11,8 @@ import {
   httpRoutes,
   json,
   navigablePage,
+  page,
+  raw,
   sqliteAdapter,
   text,
   withHeaders,
@@ -128,6 +130,8 @@ test('CORS preflight checks route, origin, method and headers before authenticat
   const wildcard = await fetch(`${base}/manual`, { headers: { origin } })
   assert.equal(wildcard.headers.get('access-control-allow-origin'), '*')
   assert.equal(wildcard.headers.get('access-control-allow-credentials'), null)
+  const unlistedHead = await fetch(`${base}/manual`, { method: 'HEAD', headers: { origin } })
+  assert.equal(unlistedHead.headers.get('access-control-allow-origin'), null)
   assert.equal(identityLookups, 0)
 
   const actual = await fetch(`${base}/bound/item`, { method: 'POST', headers: { origin } })
@@ -156,6 +160,9 @@ test('CORS preflight checks route, origin, method and headers before authenticat
 const counter = () => () => html`<button type="button">Clicks</button>`
 const island = () => trustedMarkup(renderIsland('counter', counter, {}))
 
+const sandboxed = "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; sandbox"
+const previewPolicy = "script-src 'self'; frame-ancestors https://builder.example.test; sandbox allow-scripts"
+
 const securityServer = async (securityHeaders?: SecurityHeaders) => {
   const adapter = sqliteAdapter(':memory:')
   const server = await createKetServer({
@@ -180,6 +187,23 @@ const securityServer = async (securityHeaders?: SecurityHeaders) => {
           }),
           { 'Cache-Control': 'public, max-age=30' },
         ),
+      '/theme.svg': () =>
+        withHeaders(raw('<svg xmlns="http://www.w3.org/2000/svg"/>', { type: 'image/svg+xml' }), {
+          'Content-Security-Policy': sandboxed,
+          'Cache-Control': 'public, max-age=31536000, immutable',
+        }),
+      '/preview': () =>
+        withHeaders(page({ body: html`${island()}` }), { 'Content-Security-Policy': previewPolicy }),
+      '/preview-explicit-frame-header': () =>
+        withHeaders(page({ body: html`${island()}` }), {
+          'Content-Security-Policy': previewPolicy,
+          'X-Frame-Options': 'SAMEORIGIN',
+        }),
+      '/custom-nonce': (_url, req) =>
+        withHeaders(page({ body: html`${island()}` }), {
+          'Content-Security-Policy': `default-src 'none'; script-src 'nonce-${cspNonce(req)}'`,
+          'Cache-Control': 'public, max-age=30',
+        }),
       '/submit': (_url, req) =>
         req.method === 'POST' ? text('Saved') : text('Method not allowed', { status: 405 }),
       '/fail': () => {
@@ -196,6 +220,33 @@ const securityServer = async (securityHeaders?: SecurityHeaders) => {
     },
   }
 }
+
+test('route CSP preserves sandboxed assets and explicit framing while keeping shared nonces private', async (t) => {
+  const server = await securityServer()
+  t.after(server.close)
+
+  const theme = await fetch(`${server.at}/theme.svg`)
+  assert.equal(theme.headers.get('content-security-policy'), sandboxed)
+  assert.equal(theme.headers.get('cache-control'), 'public, max-age=31536000, immutable')
+  assert.equal(theme.headers.get('x-frame-options'), 'DENY')
+  await theme.text()
+
+  const preview = await fetch(`${server.at}/preview`)
+  assert.equal(preview.headers.get('content-security-policy'), previewPolicy)
+  assert.equal(preview.headers.get('x-frame-options'), null)
+  assert.doesNotMatch(await preview.text(), / nonce=/)
+
+  const explicitFrame = await fetch(`${server.at}/preview-explicit-frame-header`)
+  assert.equal(explicitFrame.headers.get('x-frame-options'), 'SAMEORIGIN')
+  await explicitFrame.text()
+
+  const custom = await fetch(`${server.at}/custom-nonce`)
+  const policy = custom.headers.get('content-security-policy') ?? ''
+  const nonce = /^default-src 'none'; script-src 'nonce-([^']+)'$/.exec(policy)?.[1]
+  assert.ok(nonce)
+  assert.equal(custom.headers.get('cache-control'), 'no-store')
+  assert.ok((await custom.text()).includes(`src="/_ket/islands.js" nonce="${nonce}"`))
+})
 
 test('security headers protect markup and share a fresh nonce with the island bootstrap', async (t) => {
   const server = await securityServer()

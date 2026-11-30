@@ -723,20 +723,24 @@ const send = async (
   const { nonce, buildId, forceBootstrap, cors } = options
   res.setHeader('content-type', contentType(result.type ?? 'text/html'))
   if (buildId !== undefined) res.setHeader('x-ket-build', buildId)
+  let routeOwnsFrameOptions = false
   for (const [name, value] of Object.entries(result.headers ?? {})) {
     const lower = name.toLowerCase()
     if (cors && lower.startsWith('access-control-')) continue
+    if (lower === 'x-frame-options') routeOwnsFrameOptions = true
     if (lower === 'vary') vary(res, value)
     else res.setHeader(name, value)
   }
-  if (isMarkupType(String(res.getHeader('content-type')))) security.protectMarkup(res, nonce)
+  const markupNonce = isMarkupType(String(res.getHeader('content-type')))
+    ? security.protectMarkup(res, nonce, routeOwnsFrameOptions)
+    : undefined
 
   res.writeHead(result.status ?? 200)
   if (typeof result.body === 'string' || result.body instanceof Uint8Array) {
     const body =
       typeof result.body === 'string' &&
       String(res.getHeader('content-type')).toLowerCase().startsWith('text/html')
-        ? bootstrapDocument(result.body, nonce, forceBootstrap)
+        ? bootstrapDocument(result.body, markupNonce, forceBootstrap)
         : result.body
     res.end(body)
     return

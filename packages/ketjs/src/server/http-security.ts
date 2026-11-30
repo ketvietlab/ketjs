@@ -72,12 +72,32 @@ export function createHttpSecurity(options: SecurityHeaders = {}) {
       nonces.set(request, nonce)
       return nonce
     },
-    protectMarkup(response: ServerResponse, nonce: string | undefined): void {
-      if (nonce === undefined) return
-      response.setHeader('content-security-policy', policy(nonce))
+    protectMarkup(
+      response: ServerResponse,
+      nonce: string | undefined,
+      routeOwnsFrameOptions = false,
+    ): string | undefined {
+      const routePolicy = response.getHeader('content-security-policy')
+      if (routePolicy !== undefined) {
+        const explicitPolicy = String(routePolicy)
+        if (
+          options.frameOptions === undefined &&
+          !routeOwnsFrameOptions &&
+          /(?:^|[;,])\s*frame-ancestors(?:[\s;,]|$)/i.test(explicitPolicy)
+        ) {
+          response.removeHeader('x-frame-options')
+        }
+        if (nonce === undefined || !explicitPolicy.split(/[\s;,]+/).includes(`'nonce-${nonce}'`))
+          return undefined
+      } else {
+        if (nonce === undefined) return undefined
+        response.setHeader('content-security-policy', policy(nonce))
+      }
+
       // Shared and revalidated documents would reuse a script nonce on another load.
       const cacheControl = String(response.getHeader('cache-control') ?? '')
       if (!/(?:^|,)\s*no-store\s*(?:,|$)/i.test(cacheControl)) response.setHeader('cache-control', 'no-store')
+      return nonce
     },
   }
 }

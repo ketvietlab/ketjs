@@ -143,6 +143,12 @@ approved cross-origin framing. `hsts` takes an HSTS header value or `false`. `co
 merges directive overrides with the defaults and preserves the nonce source on `script-src` and any
 configured `script-src-elem`, unless the directive is explicitly `'none'`. Set `contentSecurityPolicy: false`
 to let a deployment manage its own policy. The low-level `createKetServer()` accepts the same options.
+A markup route can set its own `Content-Security-Policy` response header. KetJS preserves that
+policy and the route's cache header. If the policy uses the nonce returned by `cspNonce(req)`, KetJS
+puts that nonce on its island bootstrap and applies `Cache-Control: no-store`. A route-level
+`frame-ancestors` directive replaces the framework's default frame protection. Any `X-Frame-Options`
+set by the route or explicitly configured for the deployment remains in effect.
+
 If a proxy also sets CSP, browsers enforce both policies. Keep the policy and HTML nonce in sync.
 
 Before upgrading to 1.0, check authored scripts, external resources and form destinations, embedded pages,
