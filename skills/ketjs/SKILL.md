@@ -223,6 +223,40 @@ For a domain refusal that is not a conflict (a rule says no), write it one way:
 - A sweep job states which records it covers. When you add a new kind of record, check that the sweep
   sees it.
 
+### Lifecycle tracing
+
+Subscribe before serving or working. The channels are `ketjs:request`, `ketjs:function`,
+`ketjs:query` and `ketjs:job`. A validated incoming `traceparent` flows through function calls,
+durable enqueues and worker attempts. Use the [logging guide](https://ketjs.dev/docs/logging/#lifecycle-tracing)
+for payloads and for an OpenTelemetry bridge that preserves local parent spans across all four channels.
+For a worker-only OpenTelemetry attachment, load this code after starting your application's SDK.
+
+```ts
+// File: src/telemetry/worker.ts
+import { tracingChannel } from 'node:diagnostics_channel'
+import { ROOT_CONTEXT, SpanStatusCode, propagation, trace, type Span } from '@opentelemetry/api'
+import type { TraceEnd, TraceError, TraceSpan } from '@ketvietlab/ketjs'
+
+const tracer = trace.getTracer('ketjs')
+const spans = new WeakMap<TraceSpan, Span>()
+tracingChannel('ketjs:job').subscribe({
+  start(message) {
+    const span = message as TraceSpan
+    const parent = span.traceparent
+      ? propagation.extract(ROOT_CONTEXT, { traceparent: span.traceparent })
+      : ROOT_CONTEXT
+    spans.set(span, tracer.startSpan('ketjs.job', {}, parent))
+  },
+  error(message) {
+    const { span, code } = message as TraceError
+    spans.get(span)?.setStatus({ code: SpanStatusCode.ERROR, message: code })
+  },
+  end(message) {
+    spans.get((message as TraceEnd).span)?.end()
+  },
+})
+```
+
 ## 10. HTTP responses
 
 - Answer with the response helpers. `text()`, `bytes()` and `streamed()` refuse markup types (HTML, SVG,

@@ -14,6 +14,8 @@ import { pruneRateSlots } from './ratelimit.ts'
 import { KetError } from '../kernel/errors.ts'
 import { bootRuntimeFromSpec } from './runtime.ts'
 import { traceOf } from './log/index.ts'
+import { atTraceBoundary, hasTraceContext, jobTrace, traceErrorCode, traceOperation } from './tracing.ts'
+import type { TraceOutcome } from './tracing.ts'
 import type { OpenLog } from './log/index.ts'
 import { effectStorage, namespacedStorage, storageFromConfig } from './storage/index.ts'
 import { effectTransport, unavailableTransport } from './transport/index.ts'
@@ -263,11 +265,17 @@ export async function bootWorkerFromSpec(
     return new Date(now().getTime() + Math.floor(random() * ceiling))
   }
 
-  const execute = async (tenant: WorkerTenant, queue: Queue, job: DurableJob): Promise<void> => {
+  const execute = async (
+    tenant: WorkerTenant,
+    queue: Queue,
+    job: DurableJob,
+    trace?: TraceOutcome,
+  ): Promise<void> => {
     const started = now().getTime()
     const definition = jobHandler(tenant.live, job.job)
     const meta = tenant.live.jobs[job.job]
     if (!definition || !meta) {
+      if (trace) trace.code = 'E_UNKNOWN_JOB'
       await queue.discard(
         job.id,
         new Error(`job "${job.job}" is unknown or its module is disabled`),
@@ -327,10 +335,8 @@ export async function bootWorkerFromSpec(
           fn: job.job,
           actor: traceOf(job.actor, config.secret),
           company: job.scope?.company ?? null,
-          // The job's own id, hashed like any other correlation: every record from
-          // one attempt shares it. It is deliberately not the trace of the request
-          // that enqueued the job — the queue does not carry a correlation column,
-          // so claiming otherwise here would be a lie a dashboard would believe.
+          // Operational logs retain the keyed job correlation. W3C trace context
+          // travels separately through the diagnostics channels.
           trace: traceOf(job.id, config.secret),
         }),
       })
@@ -362,6 +368,7 @@ export async function bootWorkerFromSpec(
         throw controller.signal.reason ?? new Error('job aborted')
       }
       if (!(await queue.complete(job.id, workerId))) {
+        if (trace) trace.code = 'E_JOB_CANCELLED'
         log({
           event: 'cancelled',
           workerId,
@@ -385,6 +392,12 @@ export async function bootWorkerFromSpec(
         durationMs: now().getTime() - started,
       })
     } catch (error) {
+      if (trace)
+        trace.code = timedOut
+          ? 'E_JOB_TIMEOUT'
+          : controller.signal.aborted
+            ? 'E_JOB_CANCELLED'
+            : traceErrorCode(error)
       const message = error instanceof Error ? error.message : String(error)
       const errorCode = error instanceof KetError ? { errorCode: error.code } : {}
       if (job.attempt >= job.maxAttempts) {
@@ -449,12 +462,25 @@ export async function bootWorkerFromSpec(
     }
   }
 
+  const executeAttempt = (tenant: WorkerTenant, queue: Queue, job: DurableJob) => {
+    if (!jobTrace.hasSubscribers) return execute(tenant, queue, job)
+    return traceOperation(
+      jobTrace,
+      { kind: 'job', job: job.job, jobId: job.id, queue: job.queue, attempt: job.attempt },
+      (trace) => execute(tenant, queue, job, trace),
+    )
+  }
+
   const startClaimed = (tenantKey: string, queueName: string, jobs: DurableJob[]) => {
     for (const job of jobs) {
       active.set(queueName, (active.get(queueName) ?? 0) + 1)
       let task: Promise<void>
       task = source
-        .with(tenantKey, async (tenant) => execute(tenant, await createQueue(tenant.adapter), job))
+        .with(tenantKey, async (tenant) => {
+          const queue = await createQueue(tenant.adapter)
+          if (job.traceparent === null && !hasTraceContext()) return executeAttempt(tenant, queue, job)
+          return atTraceBoundary(job.traceparent, executeAttempt, tenant, queue, job)
+        })
         .catch((error) => {
           console.error(
             JSON.stringify({ event: 'worker_error', workerId, tenant: tenantKey, error: String(error) }),

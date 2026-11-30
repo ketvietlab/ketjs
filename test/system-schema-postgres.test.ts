@@ -127,3 +127,26 @@ test('PostgreSQL pools can initialize system schemas concurrently', {
     }
   })
 })
+
+test('PostgreSQL producers upgrade an existing queue without losing jobs', {
+  ...live,
+  timeout: 15_000,
+}, async () => {
+  await withDatabase(async (db, url) => {
+    const before = await createQueue(db)
+    const { id } = await before.enqueue('producer.run', { item: 'old' })
+    await db.exec('ALTER TABLE ket_job DROP COLUMN traceparent')
+
+    const peers = [postgresAdapter(url), postgresAdapter(url)]
+    try {
+      await Promise.all(peers.map((peer) => peer.open()))
+      const [first, second] = await Promise.all(peers.map((peer) => createQueue(peer)))
+      assert.equal((await first!.get(id))?.traceparent, null)
+      assert.deepEqual((await first!.get(id))?.args, { item: 'old' })
+      const next = await second!.enqueue('producer.run', { item: 'new' })
+      assert.equal((await first!.get(next.id))?.traceparent, null)
+    } finally {
+      await Promise.all(peers.map((peer) => peer.close()))
+    }
+  })
+})

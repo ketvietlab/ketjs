@@ -15,6 +15,7 @@ import { DECIMAL_MAX_CHARS, parseDecimal } from '../data/changeset.ts'
 import { parseDateTime } from '../data/time.ts'
 import { queueFor } from './queue.ts'
 import { notificationHub } from './notify.ts'
+import { functionTrace, traceOperation } from './tracing.ts'
 import type { Logger } from './log/logger.ts'
 import type { Adapter, Ctx, FnSpec, Manifest, WriteRecord } from '../types.ts'
 
@@ -200,7 +201,13 @@ export async function callFn(
   // in the ctx: otherwise a company the caller named would split replays.
   const call = o.scope && !scopesByCompany(o.manifest) ? { ...o, scope: globalScope() } : o
   try {
-    const result = await runFn(fnKey, args, call)
+    const result = await (functionTrace.hasSubscribers
+      ? traceOperation(
+          functionTrace,
+          { kind: 'function', function: Object.hasOwn(o.manifest.functions, fnKey) ? fnKey : null },
+          () => runFn(fnKey, args, call),
+        )
+      : runFn(fnKey, args, call))
     o.log?.log({
       level: 'info',
       event: 'fn_call',

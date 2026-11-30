@@ -19,6 +19,8 @@ import { createHttpSecurity } from './http-security.ts'
 import type { SecurityHeaders } from './http-security.ts'
 import { createReadiness, LIVENESS_PATH, READINESS_PATH } from './health.ts'
 import type { ReadinessOptions } from './health.ts'
+import { atTraceBoundary, hasTraceContext, requestTrace, traceErrorCode, traceOperation } from './tracing.ts'
+import type { TraceOutcome } from './tracing.ts'
 import { composeCors } from '../kernel/cors.ts'
 import { partitionTokens, tokensToCss } from '../theme/tokens.ts'
 import { createStreams, memoryStreamStore, streamsOf } from './stream.ts'
@@ -989,7 +991,7 @@ export async function createHttpServer(
   const liveStreams = new Set<() => void>()
   const devIslands = devIslandAssets(process.env)
   const readiness = createReadiness(o.readiness, o.adapter ?? null, () => server.listening)
-  const server = createServer({ shouldUpgradeCallback: isWebSocketUpgrade }, async (req, res) => {
+  const handleRequest = async (req: IncomingMessage, res: ServerResponse, trace?: TraceOutcome) => {
     const started = Date.now()
     for (const [name, value] of Object.entries(security.headers(req))) res.setHeader(name, value)
     const nonce = security.start(req)
@@ -1399,6 +1401,7 @@ export async function createHttpServer(
       }
       return json(res, 404, { code: 'E_NOT_FOUND', message: `no route for ${url.pathname}` })
     } catch (e) {
+      if (trace) trace.code = traceErrorCode(e)
       // Anything that is not a named contract failure escaped a `try` nobody wrote,
       // and so did a failure that arrived after the headers went out. Both used to
       // be discarded here: the client got a message and the server kept nothing.
@@ -1435,6 +1438,12 @@ export async function createHttpServer(
       const body = (e as KetError).toJSON()
       return json(res, status, o.errorDetail === false ? { ...body, hint: null, at: null } : body)
     } finally {
+      if (trace) {
+        trace.route = route
+        trace.statusCode = res.headersSent ? res.statusCode : null
+        if (res.destroyed && !res.writableEnded) trace.code ??= 'E_REQUEST_ABORTED'
+        else if (res.statusCode >= 500) trace.code ??= 'E_HTTP_STATUS'
+      }
       requestLog?.log({
         // A stylesheet is not an application event. One page load is dozens of
         // asset requests, and at info they would be most of what a deployment
@@ -1445,6 +1454,20 @@ export async function createHttpServer(
         fields: { method: req.method ?? '', route, status: res.statusCode },
       })
     }
+  }
+
+  const serveRequest = (req: IncomingMessage, res: ServerResponse) => {
+    if (!requestTrace.hasSubscribers) return handleRequest(req, res)
+    return traceOperation(
+      requestTrace,
+      { kind: 'request', method: req.method ?? '', upgrade: false },
+      (trace) => handleRequest(req, res, trace),
+    )
+  }
+  const server = createServer({ shouldUpgradeCallback: isWebSocketUpgrade }, (req, res) => {
+    const header = req.headers.traceparent
+    if (header === undefined && !hasTraceContext()) return serveRequest(req, res)
+    return atTraceBoundary(header, serveRequest, req, res)
   })
 
   /**
@@ -1456,7 +1479,7 @@ export async function createHttpServer(
    * back as the HTTP answer it is, and the connection closed.
    */
   const peers = new Set<WebSocketPeer>()
-  server.on('upgrade', async (req: IncomingMessage, socket: Duplex, head: Buffer) => {
+  const handleUpgrade = async (req: IncomingMessage, socket: Duplex, head: Buffer, trace?: TraceOutcome) => {
     const started = Date.now()
     let route = '(unmatched)'
     let requestLog = o.log
@@ -1532,6 +1555,7 @@ export async function createHttpServer(
       if (!peer) status = 400
       else if (!socket.destroyed) peers.add(peer)
     } catch (e) {
+      if (trace) trace.code = traceErrorCode(e)
       const defect = !(e instanceof KetError) || isDefectError(e.code)
       if (defect)
         requestLog?.log({
@@ -1549,6 +1573,11 @@ export async function createHttpServer(
         JSON.stringify(defect ? INTERNAL_ERROR : (e as KetError).toJSON()),
       )
     } finally {
+      if (trace) {
+        trace.route = route
+        trace.statusCode = status
+        if (status >= 500) trace.code ??= 'E_HTTP_STATUS'
+      }
       requestLog?.log({
         level: 'info',
         event: 'http_request',
@@ -1556,6 +1585,20 @@ export async function createHttpServer(
         fields: { method: req.method ?? '', route, status, websocket: true },
       })
     }
+  }
+
+  const serveUpgrade = (req: IncomingMessage, socket: Duplex, head: Buffer) => {
+    if (!requestTrace.hasSubscribers) return handleUpgrade(req, socket, head)
+    return traceOperation(
+      requestTrace,
+      { kind: 'request', method: req.method ?? '', upgrade: true },
+      (trace) => handleUpgrade(req, socket, head, trace),
+    )
+  }
+  server.on('upgrade', (req: IncomingMessage, socket: Duplex, head: Buffer) => {
+    const header = req.headers.traceparent
+    if (header === undefined && !hasTraceContext()) return serveUpgrade(req, socket, head)
+    return atTraceBoundary(header, serveUpgrade, req, socket, head)
   })
 
   return {

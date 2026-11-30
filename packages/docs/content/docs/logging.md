@@ -285,8 +285,86 @@ sum by (fn) (count_over_time({process="http"} | json | event="fn_denied" [24h]))
 quantile_over_time(0.95, {process="http"} | json | unwrap durationMs [5m]) by (fn)
 ```
 
-## What this does not do
+## Lifecycle tracing
 
-There is no query API and no `ket logs`: reading records back is an aggregator's job. There are no
-metrics and no spans — `durationMs` on every record answers most of what a span is opened for. And
-nothing here writes to the application database, because that is what the audit trail is for.
+Subscribe to Node's [`node:diagnostics_channel`](https://nodejs.org/api/diagnostics_channel.html)
+in each HTTP or worker process to build traces from KetJS lifecycle events. KetJS allocates
+event payloads and measures elapsed time only when the operation's channel has a subscriber.
+The application owns any span creation, sampling and export. Operational logs keep their own
+keyed `trace` field, and log configuration has no effect on tracing.
+
+| `tracingChannel()` name | What it measures | Additional `start` fields |
+| --- | --- | --- |
+| `ketjs:request` | HTTP request handling or the WebSocket handshake, through handler completion. Long-lived subscriptions and established sockets have their own lifetimes. | `method` (string), `upgrade` (boolean) |
+| `ketjs:function` | Function dispatch including validation, permissions, idempotent replay and execution. | `function` (qualified name or `null` for an unknown name) |
+| `ketjs:query` | Each adapter `all` or `run` call made by a function or job through `ctx.db`, including preloads and reference checks. | `operation` (`all` or `run`), `owner` (qualified function or job name) |
+| `ketjs:job` | One claimed job attempt, through completion, retry or discard. | `job` (qualified name), `jobId` (string), `queue` (string), `attempt` (number) |
+
+The corresponding Node channels are named `tracing:ketjs:request:start`,
+`tracing:ketjs:request:error` and `tracing:ketjs:request:end`, following the same pattern for
+`function`, `query` and `job`. Subscribe before work begins and treat all payloads as read-only.
+The published payload types are available from `@ketvietlab/ketjs`.
+
+| Phase | Payload |
+| --- | --- |
+| `start` | `TraceSpan`, with `kind` (`request`, `function`, `query` or `job`), `traceparent` (string or `null`), `parent` (the nearest traced operation's `TraceSpan` in this process or `null`), and the fields listed above. |
+| `error` | `TraceError` with `span` (the same object given to `start`) and `code` (a KetJS error code or `E_INTERNAL`). HTTP responses with status 5xx and no thrown error use `E_HTTP_STATUS`. An aborted request can report `E_REQUEST_ABORTED`. Job timeouts and cancellations use `E_JOB_TIMEOUT` and `E_JOB_CANCELLED`. |
+| `end` | `TraceEnd` with the same `span`, `durationMs` (number), `route` (HTTP route pattern or category, otherwise `null`) and `statusCode` (HTTP status when available, otherwise `null`). `end` follows `error` on failures. |
+
+Events omit raw request paths, bodies, SQL, bind values, job arguments and exception messages.
+Direct adapter calls, internal service queries and Node's `asyncStart` and `asyncEnd` phases
+are outside this lifecycle contract.
+
+KetJS validates incoming [W3C `traceparent`](https://www.w3.org/TR/trace-context/#traceparent-header)
+headers, ignores malformed values and normalizes usable higher versions to version `00`. Functions
+and queries inherit that context. On enqueue, KetJS stores it as queue metadata, including when no
+subscriber is active. Workers restore it per attempt, including on retries and subsequent enqueues.
+Each attempt starts a new local tree with the stored upstream trace context. Unique enqueue keeps
+the context of the row that was first inserted. Existing rows and scheduled jobs can have a
+`null` traceparent. `DurableJob.traceparent` exposes the stored value on queue reads.
+
+### Attach OpenTelemetry
+
+Start your application's [OpenTelemetry SDK](https://opentelemetry.io/docs/languages/js/getting-started/nodejs/)
+and load this module before serving requests or draining jobs. Configure the SDK and exporter
+in the application. Use the lifecycle object to correlate phases and parent spans in one process,
+and extract the stored `traceparent` when no local parent is available.
+
+```ts
+// File: src/telemetry/ketjs.ts
+import { tracingChannel } from 'node:diagnostics_channel'
+import { ROOT_CONTEXT, SpanStatusCode, propagation, trace, type Span } from '@opentelemetry/api'
+import type { TraceEnd, TraceError, TraceSpan } from '@ketvietlab/ketjs'
+
+const tracer = trace.getTracer('ketjs')
+const spans = new WeakMap<TraceSpan, Span>()
+
+for (const kind of ['request', 'function', 'query', 'job']) {
+  tracingChannel(`ketjs:${kind}`).subscribe({
+    start(message) {
+      const span = message as TraceSpan
+      const localParent = span.parent && spans.get(span.parent)
+      const parent = localParent
+        ? trace.setSpan(ROOT_CONTEXT, localParent)
+        : span.traceparent
+          ? propagation.extract(ROOT_CONTEXT, { traceparent: span.traceparent })
+          : ROOT_CONTEXT
+      spans.set(span, tracer.startSpan(`ketjs.${span.kind}`, {}, parent))
+    },
+    error(message) {
+      const { span, code } = message as TraceError
+      spans.get(span)?.setStatus({ code: SpanStatusCode.ERROR, message: code })
+    },
+    end(message) {
+      const { span, route, statusCode } = message as TraceEnd
+      const otelSpan = spans.get(span)
+      if (route !== null) otelSpan?.setAttribute('http.route', route)
+      if (statusCode !== null) otelSpan?.setAttribute('http.response.status_code', statusCode)
+      otelSpan?.end()
+    },
+  })
+}
+```
+
+Read and aggregate operational records in your log backend. Use your telemetry SDK for
+metrics and span export. Write durable audit records through the application models.
