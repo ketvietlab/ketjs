@@ -107,6 +107,21 @@ The default command runs `ket serve` against `dist/ket.workspace.js` with `HOST=
 Switch it to the built-in readiness endpoint once that endpoint is available. Set `PORT` in the
 container environment and adjust port publishing if the app uses a different HTTP port.
 
+For the session starter, export a stable `KET_SECRET` through your secret manager and add
+`--env KET_SECRET` before the image name when starting the HTTP role. Once that role is healthy,
+create the first account with a one-shot container mounted on the same volume:
+
+```bash
+# Run from: ./my-app
+docker run --rm -i --mount source=my-app-data,target=/app/.ket \
+  my-app:local provision auth.addUser --workspace dist/ket.workspace.js --input -
+```
+
+Supply a JSON object with `login` and `password` over standard input. The password must contain
+at least 15 characters. Pipe the JSON from your secret manager, or enter it and press Ctrl-D to
+end input. The account is then available to the HTTP role for sign-in. See
+[Authentication starter](/docs/auth-starter/) for the sign-in flow.
+
 Once the HTTP role is healthy, start the worker from the same image by overriding the command.
 The starter declares a `default` queue with concurrency 1. The worker has no HTTP listener, so
 disable the image health check for that container.
