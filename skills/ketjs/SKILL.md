@@ -42,7 +42,9 @@ you read in the pull request description. A change whose author cannot name the 
   `rendering.md`, `view-effects-data.md`, `view-forms.md`, `form-actions.md`, `form-validation.md`,
   and, where the installed ketjs-view has them, `view-stores.md` and `view-mirror.md`.
 - **When the KetJS version changes:** read `upgrading.md` and `release-notes.md` for every version
-  between the old and the new one.
+  between the old and the new one. Use **Persisted format contracts** in `upgrading.md` when the
+  application needs existing migrations, sessions, durable jobs, idempotency records, or stream
+  cursors to remain readable.
 - **When using experimental APIs:** read the compatibility policy in `api.md`. Mirror, island stores,
   form actions and edit sessions, and agent capability descriptors may change in minor releases.
   Check the consumer's pinned version and review `upgrading.md` before upgrading it.
@@ -60,8 +62,12 @@ you read in the pull request description. A change whose author cannot name the 
 | Presentation | `themes.md`, `menus-i18n.md`, `reports.md` |
 | Runtime services | `jobs.md`, `integrations.md`, `logging.md` |
 | Verify and deploy | `testing.md`, `deployment.md`, `benchmarks.md` |
-| Reference and evolution | `api.md`, `architecture-decisions.md`, `upgrading.md`, `release-notes.md`, `open-questions.md` |
+| Reference and evolution | `api.md`, `architecture-decisions.md`, `upgrading.md`, `release-notes.md`, `support-policy.md`, `open-questions.md` |
 | Working on KetJS itself, not a consumer | `contributing.md`, `releasing.md`, `module-installation-plan.md` |
+
+Use `support-policy.md` to check versioning and deprecations, supported Node.js and PostgreSQL versions,
+and the platform matrix. Follow [`SECURITY.md`](https://github.com/ketvietlab/ketjs/security/policy) for
+private vulnerability reporting.
 
 For a scaffolded app's `npm run dev`, use the **Development islands** contract in
 `quick-start.md`. A `browserOnly` path is used exclusively by browser code; shared
@@ -210,6 +216,14 @@ For a domain refusal that is not a conflict (a rule says no), write it one way:
 - Answer with the response helpers. `text()`, `bytes()` and `streamed()` refuse markup types (HTML, SVG,
   XML, every `+xml`). Markup goes through `raw(value, { type })`, and you escape every value yourself.
 - Build HTML through safe HTML. Never concatenate user data into markup.
+- KetJS sets frame protection and HTTPS-only HSTS by default. Its markup CSP gives each response a
+  new nonce, wires the island bootstrap automatically, and prevents caching with `no-store`. Use
+  `cspNonce(req)` for trusted app scripts. An explicit route CSP controls that response. When it uses
+  the KetJS nonce, the bootstrap and `no-store` still apply. When upgrading, check existing scripts,
+  frames, external resources and TLS proxy configuration against [HTTP security headers](https://ketjs.dev/docs/deployment/#http-security-headers).
+- Grant [cross-origin access](https://ketjs.dev/docs/http/#cross-origin-browser-access) only on the
+  route or HTTP binding that needs it. Use an exact origin allowlist when credentials are needed.
+  Session-authenticated binding writes still go through their same-origin CSRF check.
 
 ## 11. Browser state: every piece of state has one owner
 

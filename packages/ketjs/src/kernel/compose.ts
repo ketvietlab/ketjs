@@ -15,6 +15,7 @@ import type { RoutePattern } from './routes.ts'
 import { tableNameFor } from '../data/migrate.ts'
 import { compilePermissionBundles } from './permissions.ts'
 import { composeHttpBindings, FN_RETURNS } from './http-binding.ts'
+import { composeCors } from './cors.ts'
 import { bindHandlers } from './handlers.ts'
 import { satisfies } from './semver.ts'
 import { KETJS_VERSION } from './version.generated.ts'
@@ -386,6 +387,16 @@ export function compose(
         })
         continue
       }
+      let cors: Manifest['routes'][string]['cors']
+      if (typeof make !== 'function' && make.cors !== undefined) {
+        try {
+          cors = composeCors(make.cors, path, make.binding?.method)
+        } catch (error) {
+          const e = error as { code: string; message: string }
+          diag.add({ code: e.code, module: m.name, message: e.message })
+          continue
+        }
+      }
       manifest.routes[path] =
         typeof make === 'function'
           ? { by: m.name, anonymous: false, make }
@@ -394,6 +405,7 @@ export function compose(
               anonymous: make.anonymous === true,
               ...(make.through ? { through: make.through } : {}),
               ...(make.contract ? { contract: make.contract } : {}),
+              ...(cors === undefined ? {} : { cors }),
               make: make.handler,
             }
     }

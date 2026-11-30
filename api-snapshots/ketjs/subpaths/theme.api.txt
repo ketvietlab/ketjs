@@ -925,6 +925,15 @@ export type ContentTypeDef = {
     };
 };
 
+### packages/ketjs/dist/types.d.ts — CorsPolicy
+export type CorsPolicy = {
+    origins: readonly string[];
+    methods?: readonly string[];
+    headers?: readonly string[];
+    credentials?: boolean;
+    preflight?: boolean;
+};
+
 ### packages/ketjs/dist/types.d.ts — Ctx
 export type Ctx = {
     fnKey: string;
@@ -1333,6 +1342,7 @@ export type Manifest = {
         anonymous: boolean;
         through?: string;
         contract?: HttpRouteContract;
+        cors?: CorsPolicy;
         binding?: HttpBindingMeta;
         make: (ctx: import('./server/boot.ts').ServeContext) => import('./server/boot.ts').Route;
     }>;
@@ -1485,6 +1495,7 @@ export type RouteEntry = ((ctx: import('./server/boot.ts').ServeContext) => impo
     anonymous?: boolean;
     through?: string;
     contract?: HttpRouteContract;
+    cors?: CorsPolicy;
     binding?: HttpBindingSpec;
     handler: (ctx: import('./server/boot.ts').ServeContext) => import('./server/boot.ts').Route;
 };

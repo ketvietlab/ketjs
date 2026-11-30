@@ -74,6 +74,7 @@ Permission types include `ModulePermissionsDef`, `PermissionBundleDef`, `Permiss
 | `NAVIGATION_HEADER`, `NAVIGATION_VERSION`, `NAVIGATION_TYPE` | Fragment navigation protocol constants. |
 | `json`, `text`, `bytes`, `streamed`, `raw` | Create typed non-page response bodies. |
 | `withHeaders` | Add headers without discarding a response body's type. |
+| `cspNonce` | Read the current request's nonce for a trusted script element under the default CSP. |
 | `multipart` | Parse bounded multipart input. |
 | `assertForm`, `invalidForm`, `FormValidationError` | Enforce form schemas and produce structured HTTP 422 failures. |
 | `issuesFromFieldErrors` | Bridge changeset field errors into the shared validation issue contract. |
@@ -89,7 +90,9 @@ Permission types include `ModulePermissionsDef`, `PermissionBundleDef`, `Permiss
 Related types include `Fn`, `FnContext`, `CallResult`, `Effect`, `PolicyDecision`,
 `PolicyDenialEvidence`, `Job`, `JobContext`, `ServeSpec`,
 `ServeContext`, `BootedDeployment`, `BootedRuntime`, `BootedWorker`, `Route`, `RouteParams`, `ResponseBody`, and
-`RouteResult`. `FnReturns`, `HttpRouteGroup`, `HttpEndpoint`, `HttpBindingSpec`, `HttpBindingMeta`,
+`RouteResult`. `SecurityHeaders`, `HttpRouteEntry` and `CorsPolicy` describe the [HTTP security
+options](/docs/deployment/#http-security-headers) and [cross-origin route policies](/docs/http/#cross-origin-browser-access).
+`FnReturns`, `HttpRouteGroup`, `HttpEndpoint`, `HttpBindingSpec`, `HttpBindingMeta`,
 `HttpRouteContract`, `HttpContractEntry`, and `HttpOpenApiOptions` describe HTTP bindings and contracts. `ReportDef` and `ComposedReport` describe business-owned print declarations in the manifest.
 
 ### Sessions, streams, queues, and integration effects
@@ -330,14 +333,12 @@ implements KetJS's public `Adapter` contract; core does not import a PostgreSQL 
 A breaking change is one after which an application that composed, migrated and passed its tests needs
 a change of its own: a composition that is now refused, a public name or signature removed or changed, a
 documented behavior changed, an HTTP contract that accepts less or answers differently, or a persisted
-identifier — table, column, index, queue, cookie, digest — read or written differently. Before 1.0 a
-minor release (0.x to 0.x+1) may contain breaking changes and lists each one in
-[Upgrading](/ketjs/upgrading/); a patch release does not. A deprecated name keeps working for at least
-one minor release before it is removed, and its documentation says so. From 1.0, breaking changes to
-stable APIs require a major release.
+identifier (such as a table, column, index, queue, cookie, or digest) read or written differently. See the
+[support policy](/docs/support-policy/) for release compatibility, the deprecation window, and supported
+runtimes.
 
 Public exports are stable unless their declarations carry `@experimental`. Experimental APIs may change
 or be removed in a minor release, including after 1.0. Patch releases preserve compatibility. Review
-[Upgrading](/ketjs/upgrading/) before updating a dependency that uses experimental features. The
+[Upgrading](/docs/upgrading/) before updating a dependency that uses experimental features. The
 experimental surface includes Mirror, island stores, form actions and edit sessions, and the agent
 capability descriptors. Core island rendering and form validation are stable.

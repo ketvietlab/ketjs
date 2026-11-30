@@ -21,6 +21,7 @@ export type {
   ComposedContentType,
   ComposedTaxonomy,
   RouteEntry,
+  CorsPolicy,
   HttpRouteContract,
   HttpMethod,
   HttpBindingAuth,
@@ -108,6 +109,9 @@ export { isSameOriginRequest, createClientAddressResolver } from './server/reque
 export { httpContracts, httpOpenApiDocument } from './kernel/openapi.ts'
 export type { HttpContractEntry, HttpOpenApiOptions } from './kernel/openapi.ts'
 export { createKetServer, statusForError, wantsHtml } from './server/http.ts'
+export type { HttpRouteEntry } from './server/http.ts'
+export { cspNonce } from './server/http-security.ts'
+export type { SecurityHeaders } from './server/http-security.ts'
 export { hashPassword, verifyPassword } from './server/password.ts'
 export { bootDeployment, serveDeployment } from './server/boot.ts'
 export type {

@@ -102,7 +102,11 @@ change published packages or tags. The current version always needs an exact VER
 and fresh source, document and consumer evidence, even when a historical proof exists for its version.
 
 Only the scoped `@ketvietlab` packages are part of the supported package set. Preview releases follow semantic
-versioning but do not promise API stability before 1.0.
+versioning without promising API stability before 1.0. The [support policy](/docs/support-policy/) defines
+the compatibility rules from 1.0. Before promoting the security policy to `develop`,
+[enable private vulnerability reporting](https://docs.github.com/en/code-security/how-tos/report-and-fix-vulnerabilities/configure-vulnerability-reporting/configure-for-a-repository)
+on `ketvietlab/ketjs` so the form in the [repository security policy](https://github.com/ketvietlab/ketjs/security/policy)
+accepts reports.
 
 ## Verification gates
 
@@ -110,8 +114,14 @@ Locally, verify only the deployment being changed and its directly affected prod
 specified in `AGENTS.md`. Inspect scripts before running them; do not use the aggregate release checker
 as a routine local test command. Documentation-only edits need content and diff checks.
 
-Broad release verification belongs to promotion into `develop` and the release pull request into
-`master`. The release gate performs formatter, lint, build, dependency, type and test checks. It also:
+Broad verification runs on promotion from `integration` into `develop` and `fix/release-*` pull requests
+into `master`. The `verify` workflow runs formatter, lint, build, dependency and type checks. Its `tests`
+check requires the full Linux framework suite on Node.js 24 and 26, each with a live PostgreSQL 17 service,
+and a macOS development smoke job on Node.js 26 that exercises the development CLI and native SQLite.
+Pull requests into `master` must come from a `fix/release-*` branch in this repository. The `tests` check
+fails for any other source branch or a fork.
+
+Publication also checks these release artifacts.
 
 - verifies package metadata, repository links, license, exports, versions, and exact internal dependencies;
 - creates the same tarballs npm will receive and enforces package-size ceilings;

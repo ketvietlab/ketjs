@@ -327,6 +327,15 @@ export type ContentTypeDef = {
 ## CoreEvent (type)
 export type CoreEvent = (typeof CORE_EVENTS)[number];
 
+## CorsPolicy (type)
+export type CorsPolicy = {
+    origins: readonly string[];
+    methods?: readonly string[];
+    headers?: readonly string[];
+    credentials?: boolean;
+    preflight?: boolean;
+};
+
 ## Ctx (type)
 export type Ctx = {
     fnKey: string;
@@ -956,6 +965,7 @@ export type HttpEndpoint = string | {
     };
     errors?: Record<string, number | HttpBindingError>;
     maxBodyBytes?: number;
+    cors?: CorsPolicy | false;
 };
 
 ## HttpMethod (type)
@@ -1001,6 +1011,12 @@ export type HttpRouteContract = {
     idempotent?: boolean;
 };
 
+## HttpRouteEntry (type)
+export type HttpRouteEntry = HttpRoute | {
+    handler: HttpRoute;
+    cors?: CorsPolicy;
+};
+
 ## HttpRouteGroup (type)
 export type HttpRouteGroup = {
     profile: string;
@@ -1010,6 +1026,7 @@ export type HttpRouteGroup = {
     errors?: Record<string, number | HttpBindingError>;
     through?: string;
     maxBodyBytes?: number;
+    cors?: CorsPolicy;
 };
 
 ## HydratedIsland (type)
@@ -1533,6 +1550,7 @@ export type Manifest = {
         anonymous: boolean;
         through?: string;
         contract?: HttpRouteContract;
+        cors?: CorsPolicy;
         binding?: HttpBindingMeta;
         make: (ctx: import('./server/boot.ts').ServeContext) => import('./server/boot.ts').Route;
     }>;
@@ -2363,6 +2381,7 @@ export type RouteEntry = ((ctx: import('./server/boot.ts').ServeContext) => impo
     anonymous?: boolean;
     through?: string;
     contract?: HttpRouteContract;
+    cors?: CorsPolicy;
     binding?: HttpBindingSpec;
     handler: (ctx: import('./server/boot.ts').ServeContext) => import('./server/boot.ts').Route;
 };
@@ -2468,6 +2487,14 @@ export type SectionDef = {
     resolve?: string;
 };
 
+## SecurityHeaders (type)
+export type SecurityHeaders = {
+    hsts?: string | false;
+    trustedProxies?: readonly string[];
+    frameOptions?: 'DENY' | 'SAMEORIGIN' | false;
+    contentSecurityPolicy?: Readonly<Record<string, string>> | false;
+};
+
 ## SequenceOptions (type)
 export type SequenceOptions = {
     start?: number;
@@ -2540,7 +2567,8 @@ export type ServeSpec = {
         dir: string;
     };
     buildId?: string;
-    routes?: (ctx: ServeContext) => Record<string, Route>;
+    securityHeaders?: SecurityHeaders;
+    routes?: (ctx: ServeContext) => Record<string, HttpRouteEntry>;
     openStore?: OpenStore;
     openStorage?: OpenStorage;
     openTransport?: OpenTransport;
@@ -3174,6 +3202,9 @@ export declare function createTheme(manifest: Manifest, modules: KetModule[], op
     translate?: (key: string, params?: Record<string, unknown>) => string;
     theme?: string;
 }): ThemeRuntime;
+
+## cspNonce (value)
+const cspNonce: (request: IncomingMessage) => string | undefined;
 
 ## dateBucket (value)
 export declare function dateBucket(value: unknown, interval: GroupInterval, timezone?: string): string | null;
@@ -4054,6 +4085,7 @@ export type ServeOpts = {
     browserBehaviors?: ThemeRuntime['behaviors'] | ((url: URL, req: IncomingMessage) => Promise<ThemeRuntime['behaviors']>);
     buildId?: string;
     port?: number;
+    securityHeaders?: SecurityHeaders;
     streamStore?: StreamStore;
     resolveStream?: (id: string, url: URL, req: IncomingMessage) => string | null | Promise<string | null>;
     streamTimeoutMs?: number;
@@ -4082,7 +4114,7 @@ export type ServeOpts = {
     timezone?: string;
     queueNotify?: boolean;
     assets?: AssetMount | AssetMount[];
-    routes?: Record<string, HttpRoute>;
+    routes?: Record<string, HttpRouteEntry>;
     pageRender?: (scope: Record<string, unknown>) => RouteResult | null;
     pageScope?: (url: URL, req: IncomingMessage) => Record<string, unknown> | Promise<Record<string, unknown>>;
     pagePrivate?: (url: URL, req: IncomingMessage) => boolean;

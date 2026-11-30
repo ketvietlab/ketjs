@@ -28,6 +28,7 @@ import { json, text, withHeaders } from './respond.ts'
 import type { RouteResult } from './respond.ts'
 import type { Route, ServeContext } from './boot.ts'
 import type {
+  CorsPolicy,
   FnReturns,
   HttpBindingAuth,
   HttpBindingError,
@@ -55,6 +56,8 @@ export type HttpRouteGroup = {
   through?: string
   /** Largest JSON body accepted, in bytes. Defaults to 1 MiB. */
   maxBodyBytes?: number
+  /** Default CORS policy for endpoints in this group. */
+  cors?: CorsPolicy
 }
 
 /** One operation. A string is shorthand for `{ call }`. */
@@ -73,6 +76,8 @@ export type HttpEndpoint =
       schemas?: { input?: Record<string, JsonSchema>; output?: Record<string, JsonSchema> }
       errors?: Record<string, number | HttpBindingError>
       maxBodyBytes?: number
+      /** Replace the group's CORS policy, or disable it for this endpoint. */
+      cors?: CorsPolicy | false
     }
 
 const definitionError = (code: string, message: string, hint?: string): KetError =>
@@ -125,6 +130,7 @@ export function httpRoutes(
       throw definitionError('E_HTTP_BINDING_KEY', `endpoint "${key}" names no function to call`)
     const errors = { ...group.errors, ...declared.errors }
     const maxBodyBytes = declared.maxBodyBytes ?? group.maxBodyBytes
+    const cors = declared.cors === undefined ? group.cors : declared.cors
     const binding: HttpBindingSpec = {
       profile: group.profile,
       method,
@@ -148,6 +154,7 @@ export function httpRoutes(
       // than a sign-in redirect; the route enforces `auth` itself before anything else.
       anonymous: true,
       ...(group.through ? { through: group.through } : {}),
+      ...(cors === undefined || cors === false ? {} : { cors }),
       binding,
       handler: bindingHandler(path),
     }
