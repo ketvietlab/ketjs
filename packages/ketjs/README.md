@@ -130,6 +130,9 @@ HTTP deployments serve `GET` and `HEAD` at `/_ket/health/live` and `/_ket/health
 Readiness succeeds after boot and returns 503 during shutdown while HTTP can still respond.
 Configure `serve.readiness` for a time-bounded datastore check. See the
 [deployment guide](https://ketjs.dev/docs/deployment/#health-and-graceful-shutdown).
+`/_ket/health` returns only `{ "ok": true }` in production. Set `KET_DEV=1` in development to
+include health diagnostics and enable `/_ket/agent` and `/_ket/manifest`. The `ket agent` and
+`ket manifest` CLI commands read the workspace directly.
 
 KetJS supplies default frame protection and an HTTPS-only HSTS header. Its markup CSP uses a
 new nonce for each response, including island bootstraps. Use `cspNonce(req)` for trusted

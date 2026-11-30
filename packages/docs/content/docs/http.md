@@ -61,8 +61,21 @@ routes: {
 
 Use anonymous exposure only for routes that truly precede identity, such as login, provider callbacks,
 and deliberately public content. The functions called by an anonymous route must also be declared
-`anonymous: true`. Use the [built-in HTTP health probes](/docs/deployment/#health-and-graceful-shutdown)
-at `/_ket/health/live` and `/_ket/health/ready` for platform liveness and readiness checks.
+`anonymous: true`.
+
+## Framework diagnostics
+
+`/_ket/agent` and `/_ket/manifest` serve the agent descriptor and composed manifest only with
+`KET_DEV=1`. In production both return the standard unknown-route `404`, including in tenant-routed
+deployments. The `ket agent` and `ket manifest` CLI commands read the workspace directly and work
+in either mode.
+In production, unhandled `/_ket/` paths return the same JSON `404`. When `serve.pages.previewResolve`
+is configured, the theme serves previews at `serve.pages.previewPath`, which defaults to `/_ket/preview`.
+
+`/_ket/health` returns `{ "ok": true }` in production. With `KET_DEV=1` it includes deployment,
+datastore, tenant (when applicable), module and locale details for a booted deployment. Use the
+[built-in HTTP health probes](/docs/deployment/#health-and-graceful-shutdown) at `/_ket/health/live`
+and `/_ket/health/ready` for platform liveness and readiness checks.
 
 ## App-level routes
 

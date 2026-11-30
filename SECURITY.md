@@ -12,6 +12,12 @@ runtime and platform compatibility.
 | Earlier 1.x minors | Upgrade to the latest 1.x minor for security fixes. |
 | 0.x previews and prereleases | Reports are welcome. Fixes may ship in a subsequent release without a backport. |
 
+## Production HTTP endpoints
+
+Keep `KET_DEV` unset in production. `/_ket/agent` and `/_ket/manifest` are enabled only with
+`KET_DEV=1`. In production, `/_ket/health` returns only `{ "ok": true }`. Use `/_ket/health/live`
+and `/_ket/health/ready` for liveness and readiness.
+
 ## Reporting a vulnerability
 
 Use [Report a vulnerability](https://github.com/ketvietlab/ketjs/security/advisories/new) on

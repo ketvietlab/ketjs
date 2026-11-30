@@ -763,6 +763,11 @@ migrating, registering functions, installing a bootstrap set, deciding who the
 request is, mounting the theme, mounting `/_ket/health` and `/_ket/agent`, printing
 a banner, shutting down on a signal. KetSuite's entry went from 162 lines to 4.
 
+For 1.0, `KET_DEV=1` gates `/_ket/agent`, `/_ket/manifest` and the diagnostic fields of
+`/_ket/health`. In production the agent and manifest paths return the usual route-missing `404`.
+`/_ket/health` retains its status-only response, `{ "ok": true }`. Liveness and readiness use
+their own endpoints.
+
 **What stayed with the app is what only the app knows**, and it arrives as data on
 `defineDeployment`: which modules ship, which function turns a path into a page, which
 extra routes it serves, where its assets are. The page resolver is a *name*

@@ -132,9 +132,10 @@ test('tenants: every database runs the declared deployment composition', async (
   await b.close()
 })
 
-test('tenants: health answers for the tenant that asked, not for the deployment', async () => {
+test('tenants: development health identifies the tenant that asked', async (t) => {
   dbs.clear()
-  const b = await bootDeployment(app, { port: 0, openLog: () => nullLog() })
+  const b = await bootDeployment(app, { env: development, port: 0, openLog: () => nullLog() })
+  t.after(() => b.close())
   const h1 = (await get(b.port, 't1', '/_ket/health').then((r) => r.json())) as {
     tenant: string
     modules: string[]
@@ -144,9 +145,38 @@ test('tenants: health answers for the tenant that asked, not for the deployment'
     modules: string[]
   }
   assert.equal(h1.tenant, 't1')
+  assert.equal(h2.tenant, 't2')
   assert.deepEqual(h1.modules, ['core', 'extra'])
   assert.deepEqual(h2.modules, ['core', 'extra'])
-  await b.close()
+  assert.equal((await get(b.port, 't2', '/_ket/agent')).status, 200)
+  assert.equal((await get(b.port, 'nobody', '/_ket/agent')).status, 400)
+  assert.equal((await get(b.port, 't2', '/_ket/manifest')).status, 200)
+})
+
+test('tenants: production health and probes expose only status and introspection routes are absent', async (t) => {
+  for (const mode of [undefined, '0']) {
+    await t.test(`KET_DEV=${mode}`, async (t) => {
+      dbs.clear()
+      const b = await bootDeployment(app, { env: { KET_DEV: mode }, port: 0, openLog: () => nullLog() })
+      t.after(() => b.close())
+      for (const tenant of ['t1', 'nobody']) {
+        for (const path of ['/_ket/agent', '/_ket/manifest', '/_ket/absent']) {
+          const response = await get(b.port, tenant, path)
+          assert.equal(response.status, 404)
+          assert.deepEqual(await response.json(), { code: 'E_NOT_FOUND', message: `no route for ${path}` })
+        }
+        for (const path of ['/_ket/health', '/_ket/health/live', '/_ket/health/ready']) {
+          const response = await get(b.port, tenant, path)
+          assert.equal(response.status, 200)
+          assert.deepEqual(await response.json(), { ok: true })
+        }
+      }
+      assert.equal(dbs.size, 0)
+      const banner = await b.banner()
+      assert.match(banner, /\/_ket\/health/)
+      assert.doesNotMatch(banner, /\/_ket\/agent/)
+    })
+  }
 })
 
 test('tenants: a host this deployment does not serve is refused, not defaulted', async () => {

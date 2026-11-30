@@ -1,8 +1,22 @@
 import { test } from 'node:test'
 import { createDevelopmentCloser } from '../packages/ketjs/src/server/development.ts'
 import assert from 'node:assert/strict'
-import { bootDeployment, defineDeployment, defineModule, readConfig, from, eq, json } from '@ketvietlab/ketjs'
+import {
+  agentDescriptor,
+  bootDeployment,
+  compose,
+  createKetServer,
+  defineDeployment,
+  defineModule,
+  defineTheme,
+  readConfig,
+  from,
+  eq,
+  json,
+  sqliteAdapter,
+} from '@ketvietlab/ketjs'
 import type { Ctx } from '@ketvietlab/ketjs'
+import { createTestDeployment } from '@ketvietlab/ketjs/testing'
 import { scaffold } from '../packages/ketjs/src/scaffold/index.ts'
 import { mkdtempSync, readFileSync, existsSync, rmSync } from 'node:fs'
 import { Server } from 'node:http'
@@ -130,7 +144,7 @@ test('boot: the HTTP socket binds to the default loopback or the configured HOST
   }
 })
 
-test('boot: one declaration produces a running server, framework routes included', async () => {
+test('boot: one declaration produces a running server, framework routes included', async (t) => {
   const app = defineDeployment({
     name: 'notesapp',
     modules: [notes],
@@ -141,22 +155,29 @@ test('boot: one declaration produces a running server, framework routes included
     },
   })
   const booted = await bootDeployment(app, { env: memory, port: 0 })
+  t.after(() => booted.close())
   const at = `http://127.0.0.1:${booted.port}`
 
-  const health = (await fetch(`${at}/_ket/health`).then((r) => r.json())) as {
-    ok: boolean
-    deployment: string
-    modules: string[]
-  }
-  assert.equal(health.ok, true)
-  assert.equal(health.deployment, 'notesapp')
-  assert.deepEqual(health.modules, ['notes'])
+  const health = await fetch(`${at}/_ket/health`)
+  assert.equal(health.status, 200)
+  assert.deepEqual(await health.json(), {
+    ok: true,
+    deployment: 'notesapp',
+    database: 'sqlite',
+    modules: ['notes'],
+    locales: ['en'],
+  })
 
-  const agent = (await fetch(`${at}/_ket/agent`).then((r) => r.json())) as { tools: Array<{ name: string }> }
+  const descriptor = await fetch(`${at}/_ket/agent`)
+  assert.equal(descriptor.status, 200)
+  const agent = (await descriptor.json()) as { tools: Array<{ name: string }> }
   assert.ok(
     agent.tools.some((t) => t.name.startsWith('notes__')),
     'the agent surface is mounted without the deployment asking',
   )
+  const manifest = await fetch(`${at}/_ket/manifest`)
+  assert.equal(manifest.status, 200)
+  assert.deepEqual((await manifest.json()).order, ['notes'])
 
   assert.deepEqual(
     await fetch(`${at}/notes`).then((r) => r.json()),
@@ -167,7 +188,150 @@ test('boot: one declaration produces a running server, framework routes included
   const banner = await booted.banner()
   assert.match(banner, /notesapp is running/)
   assert.match(banner, /health/)
-  await booted.close()
+  assert.ok(banner.includes(`${at}/_ket/agent`))
+})
+
+test('createKetServer: only KET_DEV=1 enables diagnostics', async (t) => {
+  const previous = process.env.KET_DEV
+  t.after(() => {
+    if (previous === undefined) delete process.env.KET_DEV
+    else process.env.KET_DEV = previous
+  })
+  const manifest = compose([notes], { headless: true, companies: true })
+  for (const mode of [undefined, '0', '1']) {
+    await t.test(`KET_DEV=${mode}`, async (t) => {
+      if (mode === undefined) delete process.env.KET_DEV
+      else process.env.KET_DEV = mode
+      const adapter = sqliteAdapter()
+      t.after(() => adapter.close())
+      const server = await createKetServer({
+        manifest,
+        adapter,
+        routes: { '/{section}/{page}': () => json({ page: true }) },
+      })
+      t.after(() => server.close())
+      const port = await server.listen(0)
+      const get = (path: string) => fetch(`http://127.0.0.1:${port}${path}`)
+
+      const health = await get('/_ket/health')
+      assert.equal(health.status, 200)
+      if (mode === '1') {
+        assert.deepEqual(await health.json(), {
+          ok: true,
+          database: 'sqlite',
+          modules: ['notes'],
+          locales: ['en'],
+        })
+        const descriptor = await get('/_ket/agent')
+        assert.equal(descriptor.status, 200)
+        assert.deepEqual(await descriptor.json(), agentDescriptor(manifest))
+        const response = await get('/_ket/manifest')
+        assert.equal(response.status, 200)
+        assert.deepEqual(await response.json(), JSON.parse(JSON.stringify(manifest)))
+        return
+      }
+      assert.deepEqual(await health.json(), { ok: true })
+      for (const path of ['/_ket/agent', '/_ket/manifest', '/_ket/absent']) {
+        const response = await get(path)
+        assert.equal(response.status, 404)
+        assert.deepEqual(await response.json(), { code: 'E_NOT_FOUND', message: `no route for ${path}` })
+      }
+      for (const path of ['/_ket/health/live', '/_ket/health/ready']) {
+        const response = await get(path)
+        assert.equal(response.status, 200)
+        assert.deepEqual(await response.json(), { ok: true })
+      }
+      assert.equal((await get('/help/contact')).status, 200)
+    })
+  }
+})
+
+test('test deployments enable HTTP diagnostics by default', async (t) => {
+  const app = defineDeployment({ name: 'notesapp', modules: [notes], headless: true, companies: true })
+  const deployment = await createTestDeployment(app, { worker: false })
+  t.after(() => deployment.close())
+  for (const path of ['/_ket/agent', '/_ket/manifest']) {
+    assert.equal((await fetch(deployment.baseUrl + path)).status, 200)
+  }
+  const health = await fetch(deployment.baseUrl + '/_ket/health')
+  assert.equal(health.status, 200)
+  assert.equal((await health.json()).deployment, 'notesapp')
+})
+
+test('boot: a theme fallback cannot render missing framework routes in production', async (t) => {
+  const app = defineDeployment({
+    name: 'themed_diagnostics',
+    modules: [],
+    theme: defineTheme({
+      name: 'diagnostics_theme',
+      templates: { layout: '<html><body>Theme fallback</body></html>' },
+    }),
+  })
+  for (const mode of ['0', '1']) {
+    await t.test(`KET_DEV=${mode}`, async (t) => {
+      const booted = await bootDeployment(app, { env: { ...memory, KET_DEV: mode }, port: 0 })
+      t.after(() => booted.close())
+      const get = (path: string) => fetch(`http://127.0.0.1:${booted.port}${path}`)
+      const page = await get(mode === '1' ? '/_ket/absent' : '/about')
+      assert.equal(page.status, 200)
+      assert.match(await page.text(), /Theme fallback/)
+      if (mode === '1') return
+
+      for (const path of ['/_ket/agent', '/_ket/manifest', '/_ket/absent']) {
+        const response = await get(path)
+        assert.equal(response.status, 404)
+        assert.deepEqual(await response.json(), { code: 'E_NOT_FOUND', message: `no route for ${path}` })
+      }
+    })
+  }
+})
+
+test('boot: production renders the configured theme preview and keeps introspection disabled', async (t) => {
+  const pages = defineModule({
+    name: 'draft_pages',
+    functions: {
+      resolve: { anonymous: true, input: { path: 'text' }, effects: [], handler: () => null },
+      preview: {
+        anonymous: true,
+        input: { token: 'text' },
+        effects: [],
+        handler: (_ctx, { token }) =>
+          token === 'draft-token' ? { id: 'draft', title: 'Draft title', layout: [] } : null,
+      },
+    },
+  })
+  const theme = defineTheme({
+    name: 'draft_theme',
+    templates: { layout: '<html><body><h1>{{ page.title }}</h1></body></html>' },
+  })
+
+  for (const previewPath of [undefined, '/_ket/draft-preview', '/_ket/agent']) {
+    await t.test(previewPath ?? 'default preview path', async (t) => {
+      const app = defineDeployment({
+        name: 'themed_preview',
+        modules: [pages],
+        theme,
+        serve: {
+          pages: { resolve: 'draft_pages.resolve', previewResolve: 'draft_pages.preview', previewPath },
+        },
+      })
+      const booted = await bootDeployment(app, { env: { ...memory, KET_DEV: '0' }, port: 0 })
+      t.after(() => booted.close())
+      const get = (path: string) => fetch(`http://127.0.0.1:${booted.port}${path}?token=draft-token`)
+
+      if (previewPath !== '/_ket/agent') {
+        const preview = await get(previewPath ?? '/_ket/preview')
+        assert.equal(preview.status, 200)
+        assert.match(await preview.text(), /<h1>Draft title<\/h1>/)
+        assert.match(preview.headers.get('cache-control') ?? '', /no-store/)
+      }
+      for (const path of ['/_ket/agent', '/_ket/manifest', '/_ket/absent']) {
+        const absent = await get(path)
+        assert.equal(absent.status, 404)
+        assert.deepEqual(await absent.json(), { code: 'E_NOT_FOUND', message: `no route for ${path}` })
+      }
+    })
+  }
 })
 
 test('boot: an absent development branch header keeps branch reads unrestricted', async () => {

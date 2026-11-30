@@ -269,8 +269,12 @@ Point your HTTP orchestrator probes at the built-in endpoints:
 The process opens its listener after boot. Readiness returns 503 once shutdown starts on any
 request the listener can still answer. Both endpoints accept `GET` and `HEAD`, send
 `Cache-Control: no-store`, and bypass authentication, rate limiting, and tenant resolution. Their
-GET bodies contain only `{ "ok": true }` or `{ "ok": false }`. Existing callers of `/_ket/health`
-can continue to use the deployment and tenant diagnostic route.
+GET bodies contain only `{ "ok": true }` or `{ "ok": false }`. The older `/_ket/health` endpoint
+continues to return 200 with `{ "ok": true }` in production. With `KET_DEV=1` it also reports
+deployment, datastore, tenant (when applicable), module and locale details.
+
+`/_ket/agent` and `/_ket/manifest` are available only with `KET_DEV=1`; production requests return
+the standard unknown-route `404`. Keep `KET_DEV` unset in production.
 
 Readiness can also check a deployment-wide dependency. For example, use the deployment's open
 datastore adapter to run a lightweight query:

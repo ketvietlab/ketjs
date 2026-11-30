@@ -19,8 +19,8 @@ import { agentDescriptor } from '../agent/capabilities.ts'
 import { migrateOne } from '../data/fleet.ts'
 import { callFn } from './fn.ts'
 import { globalScope, scopesByCompany } from './ctx.ts'
-import { createKetServer } from './http.ts'
-import type { HttpRouteEntry } from './http.ts'
+import { AGENT_PATH, createHttpServer, HEALTH_PATH } from './http.ts'
+import type { HttpRouteEntry, ServeOpts } from './http.ts'
 import { LIVENESS_PATH, READINESS_PATH } from './health.ts'
 import type { ReadinessOptions } from './health.ts'
 import { cspNonce } from './http-security.ts'
@@ -1287,7 +1287,7 @@ export async function bootDeploymentFromSpec(
     }
   }
 
-  const server = await createKetServer({
+  const serverOptions: ServeOpts = {
     manifest,
     adapter,
     log: logger,
@@ -1568,21 +1568,29 @@ export async function bootDeploymentFromSpec(
     routes: {
       ...moduleRoutes,
       ...appRoutes,
-      // The framework's own two, mounted last so a deployment cannot shadow them.
-      '/_ket/health': async (url, req) =>
-        tenants.ofRequest(url, req, async (t) =>
-          json({
-            ok: true,
-            deployment: spec.name,
-            database: t.adapter.name,
-            ...(t.key ? { tenant: t.key } : {}),
-            modules: manifest.order,
-            locales: Object.keys(manifest.messages ?? {}),
-          }),
-        ),
-      '/_ket/agent': async (url, req) =>
-        tenants.ofRequest(url, req, async (t) => json(agentDescriptor(t.live))),
+      // Development diagnostics keep the deployment and tenant context.
+      ...(config.developmentIdentity
+        ? {
+            [HEALTH_PATH]: async (url, req) =>
+              tenants.ofRequest(url, req, async (t) =>
+                json({
+                  ok: true,
+                  deployment: spec.name,
+                  database: t.adapter.name,
+                  ...(t.key ? { tenant: t.key } : {}),
+                  modules: manifest.order,
+                  locales: Object.keys(manifest.messages ?? {}),
+                }),
+              ),
+            [AGENT_PATH]: async (url, req) =>
+              tenants.ofRequest(url, req, async (t) => json(agentDescriptor(t.live))),
+          }
+        : {}),
     },
+  }
+  const server = await createHttpServer(serverOptions, {
+    development: config.developmentIdentity,
+    ...(pages?.previewResolve ? { previewPath } : {}),
   })
 
   const port = await server.listen(config.port, config.host)
@@ -1597,10 +1605,10 @@ export async function bootDeploymentFromSpec(
     for (const p of Object.keys(appRoutes)) paths.set(p, p.replace(/^\//, '') || 'site')
     const rows = [
       ...[...paths].map(([p, label]) => [label, at + p]),
-      ['health', `${at}/_ket/health`],
+      ['health', at + HEALTH_PATH],
       ['liveness', at + LIVENESS_PATH],
       ['readiness', at + READINESS_PATH],
-      ['agent descriptor', `${at}/_ket/agent`],
+      ...(config.developmentIdentity ? [['agent descriptor', at + AGENT_PATH]] : []),
       ['', ''],
       [
         'database',
