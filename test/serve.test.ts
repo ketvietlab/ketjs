@@ -5,6 +5,7 @@ import { bootDeployment, defineDeployment, defineModule, readConfig, from, eq, j
 import type { Ctx } from '@ketvietlab/ketjs'
 import { scaffold } from '../packages/ketjs/src/scaffold/index.ts'
 import { mkdtempSync, readFileSync, existsSync } from 'node:fs'
+import { Server } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -110,6 +111,24 @@ const notes = defineModule({
 
 // These deployments have no authentication and pick companies with the development headers.
 const memory = { KET_LOG: 'null', KET_SQLITE: ':memory:', KET_COMPANY: 'acme', KET_DEV: '1' }
+
+test('boot: the HTTP socket binds to the default loopback or the configured HOST', async (t) => {
+  const app = defineDeployment({ name: 'bind_host', modules: [], headless: true })
+  for (const host of [undefined, '0.0.0.0']) {
+    await t.test(host ?? 'default host', async (t) => {
+      // Observe the real Node socket address without exposing the listener on the boot result.
+      const address = t.mock.method(Server.prototype, 'address')
+      const booted = await bootDeployment(app, { env: { ...memory, HOST: host, PORT: '0' } })
+      t.after(() => booted.close())
+
+      const bound = address.mock.calls[0]?.result
+      assert.ok(bound && typeof bound === 'object')
+      assert.equal(bound.address, host ?? '127.0.0.1')
+      assert.equal(bound.port, booted.port)
+      assert.ok(booted.port > 0)
+    })
+  }
+})
 
 test('boot: one declaration produces a running server, framework routes included', async () => {
   const app = defineDeployment({

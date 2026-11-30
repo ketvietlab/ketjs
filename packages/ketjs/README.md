@@ -112,6 +112,10 @@ import { defineDeployment, defineModule, defineWorkspace } from '@ketvietlab/ket
 validation when starting their runtime. Workspace validation still covers every deployment in
 the declared workspace, including configured job queues.
 
+`ket serve` listens on `127.0.0.1` by default. Set `HOST=0.0.0.0` to listen on all IPv4 interfaces.
+The server returned by `await createKetServer(...)` accepts `listen(port, host)`. The optional
+`host` is passed to Node. Pass `0` as the port to let Node select an ephemeral port.
+
 ## Generate API contracts
 
 `ket openapi --deployment NAME --out openapi/NAME.json` generates an OpenAPI 3.1 document from the compiled
