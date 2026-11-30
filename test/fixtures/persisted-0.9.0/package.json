@@ -1,0 +1,9 @@
+{
+  "name": "ketjs-persisted-0.9.0-fixture",
+  "private": true,
+  "dependencies": {
+    "@ketvietlab/ketjs": "0.9.0",
+    "@ketvietlab/ketjs-postgres": "0.9.0",
+    "postgres": "3.4.9"
+  }
+}
