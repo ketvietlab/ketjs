@@ -256,9 +256,9 @@ Rules that hold in every case:
 
 - `defineModule` with `depends` for hard requirements and `optional` for soft integrations. Decide at
   run time whether an optional module is present (`ctx.manifest.models[...]`).
-- An effect on a module that is neither reachable nor optional is an error for jobs and enqueues, and a
-  `contract_warning` for function reads and writes until 1.0. Treat the warning as an error:
-  `ket check --strict` fails on it.
+- Composition rejects function and job effects outside the module itself, its transitive `depends`,
+  and its declared `optional` modules. `ket check` fails on those errors. Use `--strict` to fail on
+  token conflict warnings too. `compose()` binds handlers to its manifest.
 - Integration between modules (for example, a sale that raises an invoice) is a named wrapper exported
   by a bridge module and composed in the deployment. A reusable module does not import a private one.
 

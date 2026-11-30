@@ -1,14 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import {
-  callFn,
-  compose,
-  defineDeployment,
-  defineModule,
-  from,
-  registerFunctions,
-  sqliteAdapter,
-} from '@ketvietlab/ketjs'
+import * as ketjs from '@ketvietlab/ketjs'
+import { callFn, compose, defineDeployment, defineModule, from, sqliteAdapter } from '@ketvietlab/ketjs'
 import type { Ctx, JobContext, KetModule, Manifest } from '@ketvietlab/ketjs'
 import { createTestDeployment } from '@ketvietlab/ketjs/testing'
 
@@ -48,11 +41,15 @@ const answering = (name: string, answer: string): KetModule =>
 const deployment = (name: string, module: KetModule) =>
   defineDeployment({ name, modules: [module], headless: true, worker: { queues: { default: 1 } } })
 
+test('the public package omits the removed registration and idempotency exports', () => {
+  for (const name of ['registerFunctions', 'registerJobs', '_resetIdempotency']) {
+    assert.equal(Object.hasOwn(ketjs, name), false, name)
+  }
+})
+
 test('runtime isolation: callFn executes the handler bound to the manifest it is given', async () => {
   const first = compose([answering('shared', 'first')], { headless: true })
   const second = compose([answering('shared', 'second')], { headless: true })
-  // The deprecated registration returns a map and selects nothing.
-  assert.equal(registerFunctions([answering('shared', 'registered')]).size, 3)
   const adapter = sqliteAdapter()
   await adapter.open()
   try {

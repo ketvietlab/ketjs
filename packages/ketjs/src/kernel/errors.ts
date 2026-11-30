@@ -1,7 +1,7 @@
 // Errors are data: every failure carries a machine-readable code, the module that
 // caused it, and a hint naming the fix. Humans read the message; agents read the JSON.
 
-import type { Diagnostic } from '../types.ts'
+import type { CompositionWarning, Diagnostic } from '../types.ts'
 
 export class KetError extends Error {
   code: string
@@ -25,13 +25,13 @@ export class KetError extends Error {
 
 export class Diagnostics {
   items: Diagnostic[] = []
-  /** Contract problems that do not stop composition yet; they are kept on the manifest. */
-  warnings: Diagnostic[] = []
+  /** Nonfatal composition findings, kept on the manifest. */
+  warnings: CompositionWarning[] = []
   add(d: Diagnostic): this {
     this.items.push(d)
     return this
   }
-  warn(d: Diagnostic): this {
+  warn(d: CompositionWarning): this {
     this.warnings.push(d)
     return this
   }

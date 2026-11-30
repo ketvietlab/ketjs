@@ -6,6 +6,7 @@ import {
   defineDeployment,
   defineJob,
   defineModule,
+  KetError,
   memoryLog,
 } from '@ketvietlab/ketjs'
 import type { KetModule } from '@ketvietlab/ketjs'
@@ -63,13 +64,21 @@ const codes = (run: () => unknown): string[] => {
   }
 }
 
-test('effect reach: a function effect outside the depends closure is reported', () => {
-  const manifest = composed([vault, party, sale, crm({ effects: ['read:party.Party', 'write:sale.Order'] })])
-  assert.deepEqual(
-    (manifest.diagnostics ?? []).map((warning) => [warning.code, warning.module]),
-    [['E_FN_EFFECT_NOT_DEPENDED', 'crm']],
+test('effect reach: a function effect outside the depends closure fails composition', () => {
+  assert.throws(
+    () => composed([vault, party, sale, crm({ effects: ['read:party.Party', 'write:sale.Order'] })]),
+    (error: unknown) => {
+      assert.ok(error instanceof KetError)
+      assert.equal(error.code, 'CONTRACT_FAILED')
+      assert.deepEqual(
+        error.items?.map(({ code, module }) => [code, module]),
+        [['E_FN_EFFECT_NOT_DEPENDED', 'crm']],
+      )
+      assert.match(error.message, /crm\.context.*sale\.Order/u)
+      assert.match(error.message, /add "sale" to depends, or to optional/u)
+      return true
+    },
   )
-  assert.match(manifest.diagnostics?.[0]?.hint ?? '', /optional/)
 })
 
 test('effect reach: a misspelt model in a present module is an error for functions too', () => {
@@ -106,11 +115,10 @@ test('effect reach: an optional module is checked when present and silent when a
     'present: the model must exist',
   )
 
-  const absent = composed([vault, party, crm({ effects: ['read:sale.Order'] })])
   assert.deepEqual(
-    absent.diagnostics?.map((warning) => warning.code),
+    codes(() => composed([vault, party, crm({ effects: ['read:sale.Order'] })])),
     ['E_FN_EFFECT_NOT_DEPENDED'],
-    'an absent module that is not declared optional is still reported',
+    'an absent module that is not declared optional fails composition',
   )
   assert.deepEqual(
     codes(() => composed([vault, party, crm({ optional: ['crm'], effects: [] })])),
@@ -129,21 +137,42 @@ test('effect reach: jobs and enqueue outside the closure stay errors', () => {
   )
 })
 
-test('effect reach: every boot logs the warnings it composed', async () => {
+test('effect reach: an invalid effect prevents boot before opening the log sink', async () => {
+  const spec = defineDeployment({
+    name: 'reach',
+    modules: [vault, party, sale, crm({ effects: ['write:sale.Order'] })],
+    headless: true,
+    companies: true,
+  })
+  await assert.rejects(
+    () =>
+      bootDeployment(spec, {
+        env: { KET_SQLITE: ':memory:' },
+        port: 0,
+        log: () => {},
+        openLog: () => assert.fail('composition must fail before the sink opens'),
+      }),
+    { code: 'CONTRACT_FAILED', message: /E_FN_EFFECT_NOT_DEPENDED/u },
+  )
+})
+
+test('boot logs a token conflict as a contract warning', async () => {
   const sink = memoryLog()
   const booted = await bootDeployment(
     defineDeployment({
       name: 'reach',
-      modules: [vault, party, sale, crm({ effects: ['write:sale.Order'] })],
+      modules: [
+        defineModule({ name: 'brand', tokens: { accent: 'teal' } }),
+        defineModule({ name: 'promo', tokens: { accent: 'orange' } }),
+      ],
       headless: true,
-      companies: true,
     }),
     { env: { KET_SQLITE: ':memory:' }, port: 0, log: () => {}, openLog: () => sink },
   )
   try {
     const warning = sink.records.find((record) => record.event === 'contract_warning')
     assert.equal(warning?.level, 'warn')
-    assert.equal(warning?.fields?.['code'], 'E_FN_EFFECT_NOT_DEPENDED')
+    assert.equal(warning?.fields?.['code'], 'E_TOKEN_CONFLICT')
   } finally {
     await booted.close()
   }

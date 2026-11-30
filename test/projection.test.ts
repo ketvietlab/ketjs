@@ -1,15 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import {
-  callFn,
-  compose,
-  defineModule,
-  from,
-  migrateOne,
-  registerFunctions,
-  sqliteAdapter,
-  project,
-} from '@ketvietlab/ketjs'
+import { callFn, compose, defineModule, from, migrateOne, sqliteAdapter, project } from '@ketvietlab/ketjs'
 import type { Ctx } from '@ketvietlab/ketjs'
 
 /**
@@ -121,7 +112,6 @@ test('project: a returns the function declared also holds at callFn', async () =
     },
   })
   const manifest = compose([counted], { companies: true })
-  registerFunctions([counted])
   const adapter = sqliteAdapter()
   await adapter.open()
   await assert.rejects(
@@ -162,7 +152,6 @@ test('projection: the cost does not leave, and the scope column does not either'
   const adapter = sqliteAdapter()
   await adapter.open()
   await migrateOne(adapter, manifest)
-  registerFunctions([shop])
   await adapter.run('INSERT INTO shop_product (id,name,cost,price) VALUES (?,?,?,?)', [
     'p1',
     'Xoài',
