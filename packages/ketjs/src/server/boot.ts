@@ -19,7 +19,12 @@ import { agentDescriptor } from '../agent/capabilities.ts'
 import { migrateOne } from '../data/fleet.ts'
 import { callFn } from './fn.ts'
 import { globalScope, scopesByCompany } from './ctx.ts'
-import { createKetServer } from './http.ts'
+import { AGENT_PATH, createHttpServer, HEALTH_PATH } from './http.ts'
+import type { HttpRouteEntry, ServeOpts } from './http.ts'
+import { LIVENESS_PATH, READINESS_PATH } from './health.ts'
+import type { ReadinessOptions } from './health.ts'
+import { cspNonce } from './http-security.ts'
+import type { SecurityHeaders } from './http-security.ts'
 import { assertSessionContext, createSessions, dbSessionStore, scopeForSession } from './session.ts'
 import { createTenants, singleTenant } from './tenants.ts'
 import { createJoints } from '../theme/joints.ts'
@@ -305,11 +310,14 @@ export type ServeSpec = {
    * connections. Defaults to 10 seconds; set it below the platform's grace period.
    */
   shutdownGraceMs?: number
+  /** Optional dependency check for the built-in HTTP readiness probe. */
+  readiness?: ReadinessOptions
   pages?: PagesSpec
   assets?: { prefix: string; dir: string }
   /** Immutable release/image identifier used to reject a stale browser runtime. */
   buildId?: string
-  routes?: (ctx: ServeContext) => Record<string, Route>
+  securityHeaders?: SecurityHeaders
+  routes?: (ctx: ServeContext) => Record<string, HttpRouteEntry>
   /** Anything other than SQLite; the framework cannot depend on a driver. */
   openStore?: OpenStore
   /** Override the built-in local/S3 storage selected by RuntimeConfig. */
@@ -1058,9 +1066,9 @@ export async function bootDeploymentFromSpec(
   const routeHandlers = new Map<string, Route>()
   for (const [path, entry] of Object.entries(manifest.routes)) routeHandlers.set(path, entry.make(ctx))
 
-  const moduleRoutes: Record<string, Route> = {}
+  const moduleRoutes: Record<string, HttpRouteEntry> = {}
   for (const [path, entry] of Object.entries(manifest.routes)) {
-    moduleRoutes[path] = async (url, req, params) => {
+    const handler: Route = async (url, req, params) => {
       // Closed unless the module said otherwise. A browser is sent to the sign-in
       // page carrying where it was going; anything else gets the status, because a
       // redirect to an HTML form is a useless answer to a fetch().
@@ -1076,6 +1084,7 @@ export async function bootDeploymentFromSpec(
       }
       return (routeHandlers.get(path) as Route)(url, req, params)
     }
+    moduleRoutes[path] = entry.cors === undefined ? handler : { handler, cors: entry.cors }
   }
 
   /**
@@ -1278,12 +1287,14 @@ export async function bootDeploymentFromSpec(
     }
   }
 
-  const server = await createKetServer({
+  const serverOptions: ServeOpts = {
     manifest,
     adapter,
     log: logger,
     ...(serve.shutdownGraceMs === undefined ? {} : { shutdownGraceMs: serve.shutdownGraceMs }),
+    ...(serve.readiness === undefined ? {} : { readiness: serve.readiness }),
     ...(serve.buildId === undefined ? {} : { buildId: serve.buildId }),
+    ...(serve.securityHeaders === undefined ? {} : { securityHeaders: serve.securityHeaders }),
     ...(serve.streamStore ? { streamStore: serve.streamStore } : {}),
     ...(serve.streamTimeoutMs === undefined ? {} : { streamTimeoutMs: serve.streamTimeoutMs }),
     ...(serve.streamPollMs === undefined ? {} : { streamPollMs: serve.streamPollMs }),
@@ -1481,6 +1492,7 @@ export async function bootDeploymentFromSpec(
               preview: isPreviewRequest(url),
               themeInteractive: isPreviewRequest(url) && url.searchParams.get('themeInteractive') === '1',
               staff: (await requestIdentityOf(url, req)) !== null,
+              cspNonce: cspNonce(req),
             }
             // A preview reads by token, not by path: the draft has no address
             // on the site yet, which is the whole reason a link is needed.
@@ -1556,24 +1568,32 @@ export async function bootDeploymentFromSpec(
     routes: {
       ...moduleRoutes,
       ...appRoutes,
-      // The framework's own two, mounted last so a deployment cannot shadow them.
-      '/_ket/health': async (url, req) =>
-        tenants.ofRequest(url, req, async (t) =>
-          json({
-            ok: true,
-            deployment: spec.name,
-            database: t.adapter.name,
-            ...(t.key ? { tenant: t.key } : {}),
-            modules: manifest.order,
-            locales: Object.keys(manifest.messages ?? {}),
-          }),
-        ),
-      '/_ket/agent': async (url, req) =>
-        tenants.ofRequest(url, req, async (t) => json(agentDescriptor(t.live))),
+      // Development diagnostics keep the deployment and tenant context.
+      ...(config.developmentIdentity
+        ? {
+            [HEALTH_PATH]: async (url, req) =>
+              tenants.ofRequest(url, req, async (t) =>
+                json({
+                  ok: true,
+                  deployment: spec.name,
+                  database: t.adapter.name,
+                  ...(t.key ? { tenant: t.key } : {}),
+                  modules: manifest.order,
+                  locales: Object.keys(manifest.messages ?? {}),
+                }),
+              ),
+            [AGENT_PATH]: async (url, req) =>
+              tenants.ofRequest(url, req, async (t) => json(agentDescriptor(t.live))),
+          }
+        : {}),
     },
+  }
+  const server = await createHttpServer(serverOptions, {
+    development: config.developmentIdentity,
+    ...(pages?.previewResolve ? { previewPath } : {}),
   })
 
-  const port = await server.listen(config.port)
+  const port = await server.listen(config.port, config.host)
 
   const banner = async () => {
     const at = `http://${config.host}:${port}`
@@ -1585,8 +1605,10 @@ export async function bootDeploymentFromSpec(
     for (const p of Object.keys(appRoutes)) paths.set(p, p.replace(/^\//, '') || 'site')
     const rows = [
       ...[...paths].map(([p, label]) => [label, at + p]),
-      ['health', `${at}/_ket/health`],
-      ['agent descriptor', `${at}/_ket/agent`],
+      ['health', at + HEALTH_PATH],
+      ['liveness', at + LIVENESS_PATH],
+      ['readiness', at + READINESS_PATH],
+      ...(config.developmentIdentity ? [['agent descriptor', at + AGENT_PATH]] : []),
       ['', ''],
       [
         'database',

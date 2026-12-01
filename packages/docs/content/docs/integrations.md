@@ -229,9 +229,56 @@ Every message needs:
 `validateOutboundMessage()` rejects header injection, empty recipients, and invalid envelope fields.
 Jobs require `transport:send` before the provider call can begin.
 
-The transport contract does not provide an SMTP or Google Workspace implementation by itself. The
-deployment owns credentials, provider SDKs, retry semantics, and deliverability configuration behind
-`openTransport`.
+### SMTP transport
+
+Import `smtpTransport()` from `@ketvietlab/ketjs/smtp` and return it from `serve.openTransport`.
+The subpath ships with the core package and uses Node's network and TLS APIs.
+
+```ts
+// File: src/app.ts
+import { defineDeployment } from '@ketvietlab/ketjs'
+import { smtpTransport } from '@ketvietlab/ketjs/smtp'
+import { mail } from './modules/mail/index.js'
+
+export const app = defineDeployment({
+  name: 'erp',
+  modules: [mail],
+  headless: true,
+  serve: {
+    openTransport: () => {
+      const { SMTP_HOST, SMTP_USERNAME, SMTP_PASSWORD } = process.env
+      if (!SMTP_HOST || !SMTP_USERNAME || !SMTP_PASSWORD) throw new Error('SMTP configuration is missing')
+      return smtpTransport({
+        host: SMTP_HOST,
+        auth: { username: SMTP_USERNAME, password: SMTP_PASSWORD },
+        timeoutMs: 15_000,
+      })
+    },
+  },
+})
+```
+
+The default `security: 'starttls'` requires a TLS upgrade and uses port 587. Select
+`security: 'implicit'` for TLS from the start on port 465. Set `port` when the relay uses a different
+port. Certificate verification uses `host` unless you set `servername`. Supply `ca` for a private
+certificate authority. `clientName` sets the SMTP EHLO name and defaults to a local IP address literal.
+
+Authentication is optional. When `auth` is set, the transport prefers PLAIN over LOGIN among the
+mechanisms the server advertises after TLS starts. Set `auth.mechanism` to `'plain'` or `'login'` to
+require a specific mechanism. Transport errors include SMTP reply codes and omit credentials and
+server reply text. The send deadline defaults to 30 seconds and includes connection and TLS setup.
+
+SMTP accepts ASCII envelope addresses and supports UTF-8 display names, subjects, and bodies.
+Providing `html` sends a `multipart/alternative` message with the required plain text part first.
+Blind-copy recipients are included in the envelope. Custom headers must be single-line and cannot
+replace transport-owned headers such as `From`, `Bcc`, or `Content-Type`.
+
+A successful send returns the message's `Message-ID`, an acceptance timestamp, and the relay's
+accepted and rejected recipients. Relay acceptance confirms submission. The deployment owns retries
+and deliverability, and SMTP receipts always report `deduplicated: false`. A lost connection after
+submission can leave the outcome unknown, so retry policy must account for possible duplicates.
+Inject a different provider behind `openTransport` when the deployment needs provider-specific
+delivery guarantees or an API such as Google Workspace.
 
 ## Resumable streams
 

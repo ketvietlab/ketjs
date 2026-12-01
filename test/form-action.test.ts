@@ -10,7 +10,6 @@ import {
   formConflict,
   notificationHub,
   planMigration,
-  registerFunctions,
   renderSql,
   schemaFromManifest,
   sqliteAdapter,
@@ -116,7 +115,6 @@ async function boot(adapter: Adapter = sqliteAdapter(), afterNotify?: () => void
   for (const sql of renderSql(planMigration(null, schemaFromManifest(manifest)), adapter))
     await adapter.exec(sql)
   await adapter.run("INSERT INTO example_setup (id, revision, \"companyId\") VALUES ('p1', 'r0', 'a')")
-  registerFunctions([state.module])
   const input = (values: unknown = initial(), expectedRevision = 'r0') => ({
     contractId: contract.id,
     recordId: 'p1',

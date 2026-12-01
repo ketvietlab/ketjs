@@ -10,8 +10,10 @@ import type { ReadonlySignal } from './form.ts'
 import { batch, computed, signal, untracked } from './signal.ts'
 import type { Computed, Signal } from './signal.ts'
 
+/** @experimental */
 export type TaskConcurrency = 'exclusive' | 'latest'
 
+/** @experimental */
 export type TaskOptions = {
   /**
    * `exclusive` (the default) rejects a run while one is pending; `latest` aborts the
@@ -20,6 +22,7 @@ export type TaskOptions = {
   concurrency?: TaskConcurrency
 }
 
+/** @experimental */
 export type TaskOutcome<R> =
   | { status: 'done'; value: R }
   | { status: 'failed'; error: unknown }
@@ -30,6 +33,7 @@ export type TaskOutcome<R> =
   /** The lifetime ended or the store was disposed while the task ran. */
   | { status: 'aborted' }
 
+/** @experimental */
 export type Task<I, R> = {
   /** Never throws: the outcome says what happened. A task without input runs as `run()`. */
   run(...input: undefined extends I ? [input?: I] : [input: I]): Promise<TaskOutcome<R>>
@@ -38,6 +42,7 @@ export type Task<I, R> = {
   readonly error: ReadonlySignal<unknown>
 }
 
+/** @experimental */
 export type StoreScope = {
   /**
    * State owned by the store, writable inside the store only. Plain objects and arrays
@@ -60,11 +65,16 @@ export type StoreScope = {
   own<D extends { dispose(): void }>(child: D): D
 }
 
-/** The members a setup returns; its own top-level state is read-only from outside. */
+/**
+ * The members a setup returns; its own top-level state is read-only from outside.
+ *
+ * @experimental
+ */
 export type StoreMembers<S> = {
   readonly [K in keyof S]: S[K] extends Signal<infer T> ? ReadonlySignal<T> : S[K]
 }
 
+/** @experimental */
 export type Store<S> = StoreMembers<S> & {
   readonly id: string
   /** Start connect() wiring for one lifetime, such as an island's mount lifetime. */
@@ -74,6 +84,7 @@ export type Store<S> = StoreMembers<S> & {
   snapshot(): Readonly<Record<string, unknown>>
 }
 
+/** @experimental */
 export type StoreFactory<Input, Deps, S> = (
   input: Readonly<Input>,
   ...deps: undefined extends Deps ? [deps?: Deps] : [deps: Deps]
@@ -152,6 +163,8 @@ function settleAll(steps: Array<() => void>, message: string): void {
 /**
  * Define a store factory. Call the factory once per island instance, with the
  * island's serializable props as `input` and its services as `deps`.
+ *
+ * @experimental
  */
 export function defineStore<Input, Deps, S extends Record<string, unknown>>(
   id: string,

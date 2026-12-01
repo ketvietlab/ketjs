@@ -27,6 +27,8 @@ const LAYOUT: Array<[string, (name: string) => string]> = [
   ['openapi.ts.tmpl', () => 'tools/openapi.ts'],
   ['deployment.test.ts.tmpl', () => 'test/deployment.test.ts'],
   ['gitignore.tmpl', () => '.gitignore'],
+  ['Dockerfile.tmpl', () => 'Dockerfile'],
+  ['dockerignore.tmpl', () => '.dockerignore'],
 ]
 
 const render = (template: string, name: string): string =>

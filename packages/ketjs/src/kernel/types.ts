@@ -1,4 +1,6 @@
-import type { FieldBase, ParsedType, TypeParse } from '../types.ts'
+import type { FieldBase, ParsedType } from '../types.ts'
+
+type TypeParse = ({ ok: true } & ParsedType) | { ok: false; reason: string }
 
 export const SCALARS = new Set(['id', 'text', 'int', 'float', 'decimal', 'bool', 'json', 'date', 'datetime'])
 

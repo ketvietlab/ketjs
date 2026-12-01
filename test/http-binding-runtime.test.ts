@@ -112,6 +112,11 @@ const api = defineModule({
       'GET /me/orders': { call: 'shop.myOrders', bind: { userId: 'actor' } },
       'POST /orders': {
         call: 'shop.createOrder',
+        cors: {
+          origins: ['https://partner.example'],
+          headers: ['authorization', 'content-type', 'idempotency-key'],
+          credentials: true,
+        },
         status: 201,
         idempotency: 'required',
         schemas: {
@@ -402,7 +407,13 @@ test('binding runtime: a cookie session must come from this origin; a bearer tok
   )
   assert.equal((await order({ cookie, origin }, 'c-3')).status, 201)
   assert.equal((await order({ cookie, 'sec-fetch-site': 'same-origin' }, 'c-4')).status, 201)
-  assert.equal((await order({ ...bearer, origin: 'https://partner.example' }, 'c-5')).status, 201)
+  const partner = 'https://partner.example'
+  const crossOriginCookie = await order({ cookie, origin: partner }, 'c-5')
+  assert.equal(crossOriginCookie.status, 403, 'CORS does not relax the session CSRF check')
+  assert.equal(crossOriginCookie.headers.get('access-control-allow-origin'), partner)
+  const crossOriginBearer = await order({ ...bearer, origin: partner }, 'c-6')
+  assert.equal(crossOriginBearer.status, 201)
+  assert.equal(crossOriginBearer.headers.get('access-control-allow-origin'), partner)
 })
 
 test('binding runtime: a deployment with no authentication cannot boot a required binding', async () => {

@@ -25,6 +25,7 @@
       "@ketvietlab/ketjs": ["./packages/ketjs/src/index.ts"],
       "@ketvietlab/ketjs/theme": ["./packages/ketjs/src/theme/index.ts"],
       "@ketvietlab/ketjs/pdf": ["./packages/ketjs/src/pdf/index.ts"],
+      "@ketvietlab/ketjs/smtp": ["./packages/ketjs/src/smtp/index.ts"],
       "@ketvietlab/ketjs/testing": ["./packages/ketjs/src/testing.ts"],
       "@ketvietlab/ketjs-postgres": ["./packages/ketjs-postgres/src/index.ts"]
     },

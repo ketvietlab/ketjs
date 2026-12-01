@@ -7,7 +7,6 @@ import {
   migrateOne,
   nextSequenceNumber,
   peekSequenceNumber,
-  registerFunctions,
   sqliteAdapter,
   type Adapter,
   type Manifest,
@@ -113,7 +112,6 @@ test('a sequence name is a qualified identifier, not free text', async (t) => {
 test('a preview reads the sequence without spending it', async (t) => {
   const adapter = await open(t)
   const manifest = manifestOf()
-  registerFunctions([numbered])
   await migrateOne(adapter, manifest)
 
   const preview = await callFn('numbered.issue', {}, { adapter, manifest, scope: acme, dryRun: true })
@@ -127,7 +125,6 @@ test('a preview reads the sequence without spending it', async (t) => {
 test('a number taken inside a transaction goes back when the transaction does', async (t) => {
   const adapter = await open(t)
   const manifest = manifestOf()
-  registerFunctions([numbered])
   await migrateOne(adapter, manifest)
 
   assert.deepEqual((await callFn('numbered.issue', {}, { adapter, manifest, scope: acme })).value, {

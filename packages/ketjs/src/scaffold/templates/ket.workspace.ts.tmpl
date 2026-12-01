@@ -6,6 +6,7 @@ export const deployment = defineDeployment({
   name: '__NAME__',
   modules: [__NAME__],
   headless: true,
+  worker: { queues: { default: 1 } },
   serve: {
     routes: (ctx) => ({
       '/': async (url, req) => json(await ctx.call('__NAME__.list', {}, url, req)),

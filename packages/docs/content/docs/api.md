@@ -15,14 +15,17 @@ from documented package entrypoints; deep imports into `dist/` or `src/` are imp
 | --- | --- |
 | `@ketvietlab/ketjs` | Framework composition, server, data, jobs, sessions, integrations, and selected view helpers. |
 | `@ketvietlab/ketjs/pdf` | Report-safe KTL compilation, constrained markup, HTML preview, fonts, and PDF rendering. |
+| `@ketvietlab/ketjs/smtp` | Server-side outbound email over verified TLS with optional SMTP authentication. |
 | `@ketvietlab/ketjs/theme` | Theme compilation and presentation helpers without the wider server API. |
 | `@ketvietlab/ketjs/testing` | Isolated headless applications, test clients, cookie jars, and fixture types. |
 | `@ketvietlab/ketjs-view` | Browser-safe signals, rendering, SSR, hydration, and islands. |
-| `@ketvietlab/ketjs-view/mirror` | Server-state cache for API answers: shared reads, invalidation, optimistic writes, pages and snapshots. |
-| `@ketvietlab/ketjs-view/store` | Island stores: state that is read-only from outside, batched actions, async tasks and browser wiring after mount. |
+| `@ketvietlab/ketjs-view/i18n` | Browser-safe translation, locale formatting, and catalog audits. |
+| `@ketvietlab/ketjs-view/mirror` | Experimental server-state cache for API answers, with shared reads, invalidation, optimistic writes, pages and snapshots. |
+| `@ketvietlab/ketjs-view/store` | Experimental island stores with read-only state, batched actions, async tasks and browser wiring after mount. |
 | `@ketvietlab/ketjs-view/jsx-runtime` | Automatic JSX runtime. |
 | `@ketvietlab/ketjs-view/jsx-dev-runtime` | Automatic JSX development runtime. |
 | `@ketvietlab/ketjs-view-tools` | Static page rendering, asset bundling, local development, preview, and project validation. |
+| `@ketvietlab/ketjs-view-tools/island-build` | Island compilation and affected-entry discovery for development servers. |
 | `@ketvietlab/create-view` | Runnable static ketjs-view project generator. |
 | `@ketvietlab/ketjs-postgres` | Optional PostgreSQL adapter. |
 
@@ -61,7 +64,6 @@ Permission types include `ModulePermissionsDef`, `PermissionBundleDef`, `Permiss
 | API | Purpose |
 | --- | --- |
 | `defineFn`, `callFn` | Declare effect-checked functions and execute the handler bound to the given composed manifest. |
-| `registerFunctions`, `registerJobs` | Deprecated. Return a module handler map; `compose()` binds handlers to its manifest, so registration no longer selects what runs. |
 | `enforcePolicy` | Apply one stable domain policy decision and emit sanitized denial evidence. |
 | `project` | Apply output projection rules. |
 | `defineJob` | Declare durable job handlers. |
@@ -73,6 +75,7 @@ Permission types include `ModulePermissionsDef`, `PermissionBundleDef`, `Permiss
 | `NAVIGATION_HEADER`, `NAVIGATION_VERSION`, `NAVIGATION_TYPE` | Fragment navigation protocol constants. |
 | `json`, `text`, `bytes`, `streamed`, `raw` | Create typed non-page response bodies. |
 | `withHeaders` | Add headers without discarding a response body's type. |
+| `cspNonce` | Read the current request's nonce for a trusted script element under the default CSP. |
 | `multipart` | Parse bounded multipart input. |
 | `assertForm`, `invalidForm`, `FormValidationError` | Enforce form schemas and produce structured HTTP 422 failures. |
 | `issuesFromFieldErrors` | Bridge changeset field errors into the shared validation issue contract. |
@@ -83,13 +86,14 @@ Permission types include `ModulePermissionsDef`, `PermissionBundleDef`, `Permiss
 | `statusForError`, `wantsHtml` | The HTTP status a framework error code answers with, and whether a request prefers an HTML error page. |
 | `websocket` | A route answer that upgrades the request after the route's own checks ran. |
 | `readConfig`, `sqliteStore` | Read runtime configuration from the environment, and the default single-database opener. |
-| `defineFormAction` | Declare a server function from a `@ketvietlab/ketjs-view` form contract, with atomic receipt semantics. |
-| `_resetIdempotency` | Deprecated and removed in 1.0. Does nothing: idempotency records are rows in the test database. |
+| `defineFormAction`, `FormActionInput` | Experimental form action contract for server functions with atomic receipts. |
 
 Related types include `Fn`, `FnContext`, `CallResult`, `Effect`, `PolicyDecision`,
 `PolicyDenialEvidence`, `Job`, `JobContext`, `ServeSpec`,
 `ServeContext`, `BootedDeployment`, `BootedRuntime`, `BootedWorker`, `Route`, `RouteParams`, `ResponseBody`, and
-`RouteResult`. `FnReturns`, `HttpRouteGroup`, `HttpEndpoint`, `HttpBindingSpec`, `HttpBindingMeta`,
+`RouteResult`. `SecurityHeaders`, `HttpRouteEntry` and `CorsPolicy` describe the [HTTP security
+options](/docs/deployment/#http-security-headers) and [cross-origin route policies](/docs/http/#cross-origin-browser-access).
+`FnReturns`, `HttpRouteGroup`, `HttpEndpoint`, `HttpBindingSpec`, `HttpBindingMeta`,
 `HttpRouteContract`, `HttpContractEntry`, and `HttpOpenApiOptions` describe HTTP bindings and contracts. `ReportDef` and `ComposedReport` describe business-owned print declarations in the manifest.
 
 ### Sessions, streams, queues, and integration effects
@@ -186,7 +190,7 @@ include `ReportDocument`, `ReportElement`, `ReportNode`, `PdfRenderOptions`, `Tr
 | `BrowserBehavior`, `BrowserBehaviorContext`, `BrowserNavigation` | Document-wide progressive enhancement and the public fragment-navigation service. |
 | `reachOf`, `functionsOf`, `formatReach`, `formatInventory` | Inspect function and data/effect permission reach. |
 | `permissionInventory` | Build a deterministic, serializable module/function permission inventory, including modules with no functions. |
-| `agentTools`, `agentDescriptor`, `compositionSchema` | Describe the composed application for tooling and agents. |
+| `agentTools`, `agentDescriptor`, `compositionSchema` | Experimental descriptors of the composed application for tooling and agents. |
 | `generateDts` | Generate manifest-derived TypeScript declarations. |
 
 ## `@ketvietlab/ketjs/theme`
@@ -209,6 +213,12 @@ import {
 ```
 
 It also exports `LAYER_ORDER` and the `Compiled`, `Filter`, `Scope`, and `Joints` types.
+
+## `@ketvietlab/ketjs/smtp`
+
+`smtpTransport(options: SmtpTransportOptions)` creates an `OutboundTransport` for use in
+`serve.openTransport`. See [SMTP transport](/docs/integrations/#smtp-transport) for deployment
+configuration and delivery semantics.
 
 ## `@ketvietlab/ketjs/testing`
 
@@ -233,8 +243,8 @@ The entrypoint also exports `TestDeployment`, `CreateTestDeploymentOptions`, `Te
 | `signal`, `computed`, `effect`, `batch` | Fine-grained reactive state and scheduling. |
 | `defineFormSchema`, `validateForm`, `validationIssue` | Declare and execute browser-safe form validation. |
 | `valuesFromFormData`, `createForm` | Preserve native form values and manage reactive form lifecycle state. |
-| `defineFormContract`, `createFormSession`, `attachForm` | Share one form declaration between server and island, run an edit session, and adapt native controls to it. |
-| `formActionTransport`, `formIssuePath`, `formConflict` | Submit through the function transport, map server issues back to fields, and report a conflict. |
+| `defineFormContract`, `createFormSession`, `attachForm` | Experimental helpers for sharing a form contract, running an edit session, and binding native controls. |
+| `formActionTransport`, `formIssuePath`, `formConflict` | Experimental helpers for submission, mapping server issues back to fields, and reporting a conflict. |
 | `validationProblem`, `fieldErrorsOf`, `formErrorsOf` | Build and group the stable validation transport shape. |
 | `html`, `each`, `when` | Tagged templates and conditional/list composition. |
 | `isResult`, `isEach`, `isMarkup` | Type guards for the three values the renderer understands. |
@@ -253,10 +263,13 @@ The view entrypoint also exports `EachResult`, `IslandDefinition`, `IslandFactor
 `IslandController`, `IslandMountContext`, `IslandManager`, `IslandManagerOptions`, `IslandHostTag`,
 `RenderIslandOptions`, and their related prop/instance types.
 
-`@ketvietlab/ketjs` re-exports this entrypoint whole, so an application that installs both packages
-may import any of these names from either one.
+The experimental form session helpers and their types (`FormContract`, `FormSession`, `FormSubmission`,
+`FormOutcome`, `FormAttempt`, and `FormTransport`) are available from both `@ketvietlab/ketjs-view` and
+`@ketvietlab/ketjs`. The framework also re-exports selected rendering and form validation APIs.
 
 ## `@ketvietlab/ketjs-view/mirror`
+
+All exports from this entrypoint are experimental.
 
 | API | Purpose |
 | --- | --- |
@@ -275,6 +288,8 @@ related types. `@ketvietlab/ketjs` does not re-export it. See
 [Server state with Mirror](/docs/view-mirror/).
 
 ## `@ketvietlab/ketjs-view/store`
+
+All exports from this entrypoint are experimental.
 
 | API | Purpose |
 | --- | --- |
@@ -325,8 +340,12 @@ implements KetJS's public `Adapter` contract; core does not import a PostgreSQL 
 A breaking change is one after which an application that composed, migrated and passed its tests needs
 a change of its own: a composition that is now refused, a public name or signature removed or changed, a
 documented behavior changed, an HTTP contract that accepts less or answers differently, or a persisted
-identifier — table, column, index, queue, cookie, digest — read or written differently. Before 1.0 a
-minor release (0.x to 0.x+1) may contain breaking changes and lists each one in
-[Upgrading](/ketjs/upgrading/); a patch release does not. A deprecated name keeps working for at least
-one minor release before it is removed, and its documentation says so. From 1.0, breaking changes wait
-for a major release.
+identifier (such as a table, column, index, queue, cookie, or digest) read or written differently. See the
+[support policy](/docs/support-policy/) for release compatibility, the deprecation window, and supported
+runtimes.
+
+Public exports are stable unless their declarations carry `@experimental`. Experimental APIs may change
+or be removed in a minor release, including after 1.0. Patch releases preserve compatibility. Review
+[Upgrading](/docs/upgrading/) before updating a dependency that uses experimental features. The
+experimental surface includes Mirror, island stores, form actions and edit sessions, and the agent
+capability descriptors. Core island rendering and form validation are stable.

@@ -11,7 +11,6 @@ import {
   generateDts,
   gte,
   migrateOne,
-  registerFunctions,
   sqliteAdapter,
   table,
 } from '@ketvietlab/ketjs'
@@ -133,7 +132,6 @@ const boot = async () => {
   const adapter = sqliteAdapter()
   await adapter.open()
   await migrateOne(adapter, manifest)
-  registerFunctions([ledger])
   return { adapter, manifest }
 }
 
@@ -473,7 +471,6 @@ test('decimal: SQLite orders exact aggregate aliases numerically', async (t) => 
 
 test('decimal: context canonicalizes PostgreSQL-shaped computed values without a live server', async () => {
   const manifest = compose([ledger])
-  registerFunctions([ledger])
   const seen: string[] = []
   const adapter: Adapter = {
     name: 'postgres',
