@@ -18,6 +18,8 @@ import {
 import { auditDocuments } from './version-documents.mjs'
 import { stagePackage } from './release-files.mjs'
 import { matchesHistoricalCommit } from './version-history.mjs'
+import { npmPublishArgs, verifyGitHubRelease } from './release.mjs'
+import { NODE_ENGINES } from './node-security.mjs'
 
 /** @param {string} root @param {string} path @param {unknown} value */
 const put = (root, path, value) => {
@@ -57,7 +59,12 @@ function fixture(t) {
   const lock = { version: '0.4.0', packages: { '': { version: '0.4.0' } } }
   put(root, 'package.json', { name: 'fixture', version: '0.4.0' })
   for (const { name, directory } of producers) {
-    const manifest = { name, version: '0.4.0', dependencies: { '@ketvietlab/ketjs-view': '0.4.0' } }
+    const manifest = {
+      name,
+      version: '0.4.0',
+      engines: { node: NODE_ENGINES },
+      dependencies: { '@ketvietlab/ketjs-view': '0.4.0' },
+    }
     put(root, `${directory}/package.json`, manifest)
     lock.packages[directory] = structuredClone(manifest)
   }
@@ -144,6 +151,24 @@ test('VERSION validates semantic versions and rejects ambiguous or malformed val
     put(root, 'VERSION', value)
     assert.throws(() => readVersion(root), /one semantic version/)
   }
+})
+
+test('a prerelease requires matching GitHub release metadata and explicitly publishes to next', () => {
+  const stable = { isDraft: false, isPrerelease: false }
+  const prerelease = { isDraft: false, isPrerelease: true }
+  verifyGitHubRelease('1.0.0-rc.1', 'v1.0.0-rc.1', prerelease)
+  assert.throws(() => verifyGitHubRelease('1.0.0-rc.1', 'v1.0.0-rc.1', stable), /marked as a prerelease/)
+  assert.throws(
+    () => verifyGitHubRelease('1.0.0-rc.1', 'v1.0.0-rc.1', { ...prerelease, isDraft: true }),
+    /must be published/,
+  )
+  assert.throws(() => verifyGitHubRelease('1.0.0-rc.1', 'v1.0.0-rc.2', prerelease), /does not match/)
+  verifyGitHubRelease('1.0.0', 'v1.0.0', stable)
+  assert.throws(() => verifyGitHubRelease('1.0.0', 'v1.0.0', prerelease), /marked as a stable release/)
+
+  const stableArgs = ['publish', 'fixture.tgz', '--access', 'public', '--provenance']
+  assert.deepEqual(npmPublishArgs('1.0.0', 'fixture.tgz'), stableArgs)
+  assert.deepEqual(npmPublishArgs('1.0.0-rc.1', 'fixture.tgz'), [...stableArgs, '--tag', 'next'])
 })
 
 test('a version change synchronizes every mirror and detects drift without rewriting matching manifests', (t) => {
@@ -251,7 +276,7 @@ test('a pull request needs current audit evidence only when it changes VERSION o
 
 test('the version commit requires a meaningful reason and an audit of the current source', (t) => {
   const root = fixture(t)
-  put(root, 'VERSION', '0.5.0\n')
+  put(root, 'VERSION', '1.0.0-rc.1\n')
   materializeVersion({ root })
   execute(root, 'git', ['add', '.'])
   execute(root, 'git', ['-c', 'core.hooksPath=/dev/null', 'commit', '-q', '-m', 'Bump without a reason'])
@@ -265,14 +290,29 @@ test('the document audit rejects unlocated fenced examples', (t) => {
   assert.throws(() => auditDocuments(root), /lacks a location comment/)
 })
 
-test('a new version retains the commit and reason of every earlier VERSION change', (t) => {
+test('a prerelease synchronizes mirrors and retains the previous stable CHANGE_LOG entry', (t) => {
   const root = fixture(t)
   const previous = ledger(root)
   put(root, 'CHANGE_LOG', previous)
   execute(root, 'git', ['add', 'CHANGE_LOG'])
   execute(root, 'git', ['-c', 'core.hooksPath=/dev/null', 'commit', '-q', '-m', 'Record the fixture audit'])
-  put(root, 'VERSION', '0.5.0\n')
+  const version = '1.0.0-rc.1'
+  put(root, 'VERSION', `${version}\n`)
+  assert.throws(() => materializeVersion({ root, check: true }), /stale generated mirrors/)
   materializeVersion({ root })
+  for (const { directory } of producers) {
+    const manifest = readJson(join(root, directory, 'package.json'))
+    assert.equal(manifest.version, version)
+    assert.equal(manifest.dependencies['@ketvietlab/ketjs-view'], version)
+    assert.equal(manifest.engines.node, NODE_ENGINES)
+  }
+  const lock = readJson(join(root, 'packages/docs/package-lock.json'))
+  assert.deepEqual(lock.packages['node_modules/@ketvietlab/ketjs-view'], {
+    version,
+    resolved: `https://registry.npmjs.org/@ketvietlab/ketjs-view/-/ketjs-view-${version}.tgz`,
+  })
+  assert.match(readFileSync(join(root, 'packages/docs/site/version.generated.ts'), 'utf8'), /1\.0\.0-rc\.1/)
+  assert.match(readFileSync(join(root, 'packages/create-view/src/index.ts'), 'utf8'), /1\.0\.0-rc\.1/)
   execute(root, 'git', ['add', '.'])
   execute(root, 'git', [
     '-c',
@@ -289,7 +329,7 @@ test('a new version retains the commit and reason of every earlier VERSION chang
   assert.throws(() => checkAudit(root), /Missing historical VERSION commit\/reason/)
   current.releases.unshift(previous.releases[0])
   put(root, 'CHANGE_LOG', current)
-  assert.equal(checkAudit(root).version, '0.5.0')
+  assert.equal(checkAudit(root).version, version)
 })
 
 test('historical metadata rewrites require authentic commit objects with identical source and reasons', (t) => {
@@ -354,10 +394,10 @@ test('historical metadata rewrites require authentic commit objects with identic
   assert.throws(() => checkAudit(root), /Stale CHANGE_LOG evidence/)
 })
 
-test('unpublished versions install entirely offline through the exact candidate dependency closure', (t) => {
+test('an unpublished prerelease installs entirely offline through the exact candidate dependency closure', (t) => {
   const root = mkdtempSync(join(tmpdir(), 'ketjs-unpublished-contract-'))
   t.after(() => rmSync(root, { recursive: true, force: true }))
-  const version = '987.654.321'
+  const version = '987.654.321-rc.1'
   const manifests = {
     '@ketvietlab/ketjs-view': {
       name: '@ketvietlab/ketjs-view',

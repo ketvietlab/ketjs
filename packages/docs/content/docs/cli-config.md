@@ -36,7 +36,7 @@ before invoking them.
 
 | Command | Purpose |
 | --- | --- |
-| `ket check [--strict]` | Resolve and compose every app; report contract violations and warnings. `--strict` also fails on warnings. |
+| `ket check [--strict]` | Resolve and compose every app. `--strict` also fails on token conflict warnings. |
 | `ket manifest --deployment NAME` | Print one composed manifest. |
 | `ket workspace` | Show deployments, datastores, shared modules, and deployment-only modules. |
 | `ket modules` | Show resolved modules and their source paths. |
@@ -47,10 +47,11 @@ before invoking them.
 | `ket classification [--json]` | List fields declared personal or sensitive, and the models that classify nothing. |
 
 Run `ket check` in CI before migrations or deployment. It catches dependency, extension, layout, route,
-queue, theme, model, and function-contract conflicts without starting a server. A contract warning is a
-composition the framework still accepts, such as a function effect on a model the module does not
-depend on, which becomes an error in 1.0. `ket check` lists the warnings and exits zero; add `--strict`
-in CI to fail on them before the release that enforces them.
+queue, theme, model, and function-contract errors without starting a server. Both forms exit nonzero
+on composition errors, including function effects outside the module's transitive `depends` and its
+declared `optional` modules. When composition succeeds with `E_TOKEN_CONFLICT` warnings, plain `ket check`
+prints the warnings and exits zero. `ket check --strict` prints them and exits 1. The warning identifies
+unrelated modules that assign different values to the same token.
 
 ```bash
 # Run from: /path/to/example-app
@@ -146,7 +147,7 @@ require `--tenant KEY` for provisioning and job operations.
 
 ```bash
 # Run from: /path/to/projects
-npx -y @ketvietlab/ketjs@latest new inventory --dir ./inventory
+npx -y @ketvietlab/ketjs@{{VERSION}} new inventory --dir ./inventory
 cd inventory
 npm install
 npm run dev
@@ -163,7 +164,7 @@ an OpenAPI generator (`npm run openapi`), TypeScript build, and development watc
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
-| `HOST` | `127.0.0.1` | HTTP bind address. |
+| `HOST` | `127.0.0.1` | HTTP bind address. The default listens on loopback only. Set `HOST=0.0.0.0` to listen on all IPv4 interfaces. |
 | `PORT` | `3000` | HTTP port. `0` selects an ephemeral port. |
 | `DATABASE_URL` | unset | Non-SQLite connection value interpreted by the deployment's `openStore`. |
 | `KET_SQLITE` | `.ket/deployment.db` | SQLite file when no external datastore is configured. |
@@ -180,7 +181,7 @@ KetJS ships `sqliteStore`. An app using `DATABASE_URL` must provide `serve.openS
 | `KET_FALLBACK_LOCALE` | default locale | Translation fallback locale. |
 | `KET_TIMEZONE` | `UTC` | IANA timezone used when an application or viewer has no timezone. |
 | `KET_COMPANY` | `default` | Company for requests when no authentication is configured, in a deployment with `companies: true`; ignored otherwise. Development headers may override it only when `KET_DEV=1`. |
-| `KET_DEV` | unset | `1` marks local development: it enables the development header identity for a deployment without authentication, allows a generated session secret, drops `Secure` from the session cookie and keeps `hint` in error bodies. Set by `ket dev`, `--watch`, the scaffold dev script and the test harness; never set it in production. |
+| `KET_DEV` | unset | `1` marks local development. It enables the development header identity for a deployment without authentication, allows a generated session secret, drops `Secure` from the session cookie and keeps `hint` in error bodies. It also enables HTTP agent and manifest endpoints and detailed health responses. `ket dev`, `--watch`, the scaffold dev script and the test harness set it. Keep it unset in production. |
 | `KET_DEV_SOURCE` | unset | `1` lets `ket` load a TypeScript workspace or module entry through a source loader. Set by the scaffold dev script; production loads emitted JavaScript. |
 | `KET_SECRET` | unset | Session-cookie signing key. Must be stable and shared across pods. Boot refuses sessions without it (or `sessions.secret`) unless `KET_DEV=1`. |
 | `KET_WEBHOOK_SECRET` | unset | Dedicated HMAC secret for anonymous provider callbacks. |

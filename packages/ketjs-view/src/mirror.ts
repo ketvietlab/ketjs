@@ -11,10 +11,16 @@ import { share } from './mirror-share.ts'
 import { batch, computed, effect, signal, untracked } from './signal.ts'
 import type { Signal } from './signal.ts'
 
-/** A JSON key whose first element names the resource: `['orders', { status }]`. */
+/**
+ * A JSON key whose first element names the resource: `['orders', { status }]`.
+ *
+ * @experimental
+ */
 export type MirrorKey = readonly [string, ...unknown[]]
+/** @experimental */
 export type MirrorStatus = 'idle' | 'loading' | 'ready' | 'failed'
 
+/** @experimental */
 export type MirrorRetry = {
   /** Retries after the first attempt. */
   attempts: number
@@ -24,6 +30,7 @@ export type MirrorRetry = {
   when?: (error: unknown) => boolean
 }
 
+/** @experimental */
 export type MirrorOptions = {
   /** Identity the cached data belongs to. A different value drops every entry. */
   scope?: () => string
@@ -39,8 +46,10 @@ export type MirrorOptions = {
   structuralSharing?: boolean
 }
 
+/** @experimental */
 export type MirrorLoadContext = { signal: AbortSignal }
 
+/** @experimental */
 export type MirrorReadOptions<K extends MirrorKey, T> = {
   /** Reactive key; null disables the read. */
   key: () => K | null
@@ -56,6 +65,7 @@ export type MirrorReadOptions<K extends MirrorKey, T> = {
   structuralSharing?: boolean
 }
 
+/** @experimental */
 export type MirrorReading<T> = {
   data: ReadonlySignal<T | undefined>
   status: ReadonlySignal<MirrorStatus>
@@ -73,6 +83,7 @@ export type MirrorReading<T> = {
   dispose(): void
 }
 
+/** @experimental */
 export type MirrorPagesOptions<K extends MirrorKey, C, P> = Omit<
   MirrorReadOptions<K, P>,
   'load' | 'parse'
@@ -84,23 +95,27 @@ export type MirrorPagesOptions<K extends MirrorKey, C, P> = Omit<
   next: (last: P, pages: readonly P[]) => C | null | undefined
 }
 
+/** @experimental */
 export type MirrorPaging<P> = MirrorReading<readonly P[]> & {
   more: ReadonlySignal<boolean>
   loadingMore: ReadonlySignal<boolean>
   loadMore(): Promise<void>
 }
 
+/** @experimental */
 export type MirrorPatch = {
   /** Replace a cached value; skipped when the key has no entry. */
   update<T>(key: MirrorKey, fn: (current: T | undefined) => T): void
 }
 
+/** @experimental */
 export type MirrorWriteContext = {
   signal: AbortSignal
   /** Stable across retries of one run(); send it as an Idempotency-Key header. */
   idempotencyKey: string
 }
 
+/** @experimental */
 export type MirrorWriteOptions<I, R> = {
   run: (input: I, context: MirrorWriteContext) => Promise<R>
   /** Tags whose entries are stale after success; observed ones reload. */
@@ -112,12 +127,14 @@ export type MirrorWriteOptions<I, R> = {
   retry?: MirrorRetry
 }
 
+/** @experimental */
 export type MirrorWriteOutcome<R> =
   | { status: 'done'; value: R }
   | { status: 'failed'; error: unknown; rolledBack: boolean }
   | { status: 'rejected' }
   | { status: 'aborted' }
 
+/** @experimental */
 export type MirrorWriting<I, R> = {
   run(input: I): Promise<MirrorWriteOutcome<R>>
   pending: ReadonlySignal<boolean>
@@ -126,6 +143,7 @@ export type MirrorWriting<I, R> = {
   dispose(): void
 }
 
+/** @experimental */
 export type MirrorSnapshotEntry = {
   key: MirrorKey
   data: unknown
@@ -134,17 +152,27 @@ export type MirrorSnapshotEntry = {
   cursors?: readonly unknown[]
 }
 
-/** JSON handoff of cached answers, for example from a server render to the browser. */
+/**
+ * JSON handoff of cached answers, for example from a server render to the browser.
+ *
+ * @experimental
+ */
 export type MirrorSnapshot = { version: 1; scope: string; entries: MirrorSnapshotEntry[] }
 
-/** A tag, or a predicate over an entry's tags and key. */
+/**
+ * A tag, or a predicate over an entry's tags and key.
+ *
+ * @experimental
+ */
 export type MirrorMatch = string | ((tags: readonly string[], key: MirrorKey) => boolean)
 
+/** @experimental */
 export type MirrorPrefetchOptions<K extends MirrorKey, T> = Omit<
   MirrorReadOptions<K, T>,
   'key' | 'keepPrevious' | 'pollMs'
 > & { key: K }
 
+/** @experimental */
 export type Mirror = {
   read<K extends MirrorKey, T>(options: MirrorReadOptions<K, T>): MirrorReading<T>
   pages<K extends MirrorKey, C, P>(options: MirrorPagesOptions<K, C, P>): MirrorPaging<P>
@@ -267,6 +295,7 @@ type Undo = {
   revision: number
 }
 
+/** @experimental */
 export function createMirror(options: MirrorOptions = {}): Mirror {
   const defaultStaleMs = options.staleMs ?? 0
   const gcMs = options.gcMs ?? 300_000

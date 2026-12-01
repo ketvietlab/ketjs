@@ -15,6 +15,7 @@ import type { RoutePattern } from './routes.ts'
 import { tableNameFor } from '../data/migrate.ts'
 import { compilePermissionBundles } from './permissions.ts'
 import { composeHttpBindings, FN_RETURNS } from './http-binding.ts'
+import { composeCors } from './cors.ts'
 import { bindHandlers } from './handlers.ts'
 import { satisfies } from './semver.ts'
 import { KETJS_VERSION } from './version.generated.ts'
@@ -137,8 +138,7 @@ export function compose(
   /**
    * One read or write effect of a function or job. A model in a module that this
    * deployment includes must exist, so a misspelt effect fails. A module outside
-   * the depends closure must be declared optional: for a job that was always an
-   * error; for a function it was never checked, so it is a warning until 1.0.
+   * the depends closure must be declared optional.
    */
   const checkModelEffect = (m: KetModule, kind: 'function' | 'job', key: string, effect: string): void => {
     const match = /^(read|write):(.+)$/.exec(effect)
@@ -146,18 +146,13 @@ export function compose(
     const model = match ? manifest.models[target] : undefined
     const owner = model?.owner ?? target.slice(0, Math.max(0, target.indexOf('.')))
     const code = kind === 'job' ? 'E_JOB_EFFECT' : 'E_FN_EFFECT'
-    const outside = (message: string) => {
-      const finding = {
+    const outside = (message: string) =>
+      diag.add({
         code: `${code}_NOT_DEPENDED`,
         module: m.name,
         message,
         hint: `add "${owner}" to depends, or to optional when the integration is soft`,
-      }
-      // A job was refused before the closure rule and still is. A function's model
-      // effects were never checked, so it is told now and refused from 1.0.
-      if (kind === 'job') diag.add(finding)
-      else diag.warn({ ...finding, hint: `${finding.hint}; this becomes an error in KetJS 1.0` })
-    }
+      })
     if (model) {
       if (!reaches(m, owner))
         outside(`${kind} "${key}" touches ${target} but neither depends on nor declares optional "${owner}"`)
@@ -392,6 +387,16 @@ export function compose(
         })
         continue
       }
+      let cors: Manifest['routes'][string]['cors']
+      if (typeof make !== 'function' && make.cors !== undefined) {
+        try {
+          cors = composeCors(make.cors, path, make.binding?.method)
+        } catch (error) {
+          const e = error as { code: string; message: string }
+          diag.add({ code: e.code, module: m.name, message: e.message })
+          continue
+        }
+      }
       manifest.routes[path] =
         typeof make === 'function'
           ? { by: m.name, anonymous: false, make }
@@ -400,6 +405,7 @@ export function compose(
               anonymous: make.anonymous === true,
               ...(make.through ? { through: make.through } : {}),
               ...(make.contract ? { contract: make.contract } : {}),
+              ...(cors === undefined ? {} : { cors }),
               make: make.handler,
             }
     }

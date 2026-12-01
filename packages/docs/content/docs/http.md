@@ -52,16 +52,30 @@ Routes default to requiring a session. Public endpoints must opt in:
 ```tsx
 // File: src/modules/order/routes.tsx
 routes: {
-  '/health': {
+  '/shipping-policy': {
     anonymous: true,
-    handler: () => () => json({ ok: true }),
+    handler: () => () => json({ dispatchDays: 2 }),
   },
 }
 ```
 
-Use anonymous exposure only for routes that truly precede identity: health checks, login, provider
-callbacks, and deliberately public content. The functions called by an anonymous route must also be
-declared `anonymous: true`.
+Use anonymous exposure only for routes that truly precede identity, such as login, provider callbacks,
+and deliberately public content. The functions called by an anonymous route must also be declared
+`anonymous: true`.
+
+## Framework diagnostics
+
+`/_ket/agent` and `/_ket/manifest` serve the agent descriptor and composed manifest only with
+`KET_DEV=1`. In production both return the standard unknown-route `404`, including in tenant-routed
+deployments. The `ket agent` and `ket manifest` CLI commands read the workspace directly and work
+in either mode.
+In production, unhandled `/_ket/` paths return the same JSON `404`. When `serve.pages.previewResolve`
+is configured, the theme serves previews at `serve.pages.previewPath`, which defaults to `/_ket/preview`.
+
+`/_ket/health` returns `{ "ok": true }` in production. With `KET_DEV=1` it includes deployment,
+datastore, tenant (when applicable), module and locale details for a booted deployment. Use the
+[built-in HTTP health probes](/docs/deployment/#health-and-graceful-shutdown) at `/_ket/health/live`
+and `/_ket/health/ready` for platform liveness and readiness checks.
 
 ## App-level routes
 
@@ -85,8 +99,51 @@ const app = defineDeployment({
 })
 ```
 
-Prefer module routes when install state should control availability. Keep deployment health and
-application-level orchestration in `serve.routes`.
+Prefer module routes when install state should control availability. Keep application-level
+orchestration in `serve.routes`.
+
+## Cross-origin browser access
+
+KetJS emits CORS headers only for routes that declare a policy. Use `cors` on a module route or on
+the `{ handler, cors }` form of an app route. An HTTP binding can inherit `cors` from its
+`httpRoutes()` group, replace it on an endpoint, or use `cors: false` to opt that endpoint out.
+
+```ts
+// File: examples/catalogue/modules/catalogue-api.ts
+import { httpRoutes, json } from '@ketvietlab/ketjs'
+import type { RouteEntry } from '@ketvietlab/ketjs'
+
+const countries: RouteEntry = {
+  anonymous: true,
+  cors: { origins: ['https://shop.example.com'] },
+  handler: () => () => json(['VN', 'SG']),
+}
+
+export const routes = {
+  '/countries': countries,
+  ...httpRoutes(
+    { profile: 'catalogue', cors: { origins: ['https://shop.example.com'], headers: ['Authorization'] } },
+    { 'GET /orders': 'catalogue.listOrders', 'GET /backoffice': { call: 'catalogue.backoffice', cors: false } },
+  ),
+}
+```
+
+- `origins` takes exact serialized HTTP(S) origins, including a non-default port when needed. Use
+  `['*']` for any HTTP(S) origin without credentials. Origin `null` is refused. Composition rejects
+  `credentials: true` with `'*'`.
+- `methods` takes uppercase HTTP methods and defaults to `GET` on ordinary routes. List `HEAD`
+  explicitly to grant cross-origin `HEAD` requests. An HTTP binding can allow only its own declared
+  method, which is also its default.
+  `headers` lists the request headers the browser may ask to send and is case-insensitive.
+- A configured route answers a matching preflight with `204` before authentication or the handler.
+  A denied preflight returns `403`. Use `preflight: false` for a policy that grants simple requests
+  and refuses browser preflight. An `OPTIONS` request without the preflight headers is routed normally.
+- Actual requests go through the normal route, permissions and CSRF checks. A disallowed origin or
+  method receives no CORS grant. A session-authenticated HTTP binding still requires same-origin
+  writes. Use the deployment's explicit request identity mechanism for a cross-origin binding write.
+- Configured routes vary by `Origin`, and preflight also varies by requested method and headers.
+  Manage CORS through the policy on those routes. KetJS ignores `Access-Control-*` headers returned by
+  their handlers.
 
 ## `ServeContext`
 

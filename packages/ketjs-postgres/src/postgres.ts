@@ -57,7 +57,7 @@ const TEXT_DATES = {
 const bind = (v: unknown): unknown => (v === undefined ? null : v)
 
 type Sql = {
-  unsafe(text: string, params?: unknown[]): Promise<unknown[]> & { count?: number }
+  unsafe(text: string, params?: unknown[]): Promise<unknown[] & { count?: number; command?: string }>
   reserve(): Promise<Sql & { release(): void }>
   end(opts?: { timeout?: number }): Promise<void>
   listen?(
@@ -76,6 +76,7 @@ export type PostgresOptions = {
 
 export function postgresAdapter(url = process.env.DATABASE_URL ?? '', opts: PostgresOptions = {}): Adapter {
   let sql: Sql | null = null
+  let databaseIdentity: object | undefined
   const need = (): Sql => {
     if (!sql) throw new Error('adapter is not open()')
     return sql
@@ -91,8 +92,9 @@ export function postgresAdapter(url = process.env.DATABASE_URL ?? '', opts: Post
     return tables
   }
 
-  const fromHandle = (handle: Sql): { adapter: Adapter; deactivate: () => void } => {
+  const fromHandle = (handle: Sql) => {
     let active = true
+    const afterCommit: Array<() => void> = []
     const needActive = (): Sql => {
       if (!active) throw new Error('transaction-scoped adapter used after its transaction ended')
       return handle
@@ -101,6 +103,10 @@ export function postgresAdapter(url = process.env.DATABASE_URL ?? '', opts: Post
       adapter: {
         ...a,
         transaction: true,
+        afterCommit(callback) {
+          needActive()
+          afterCommit.push(callback)
+        },
         async open() {
           throw new Error('a transaction-scoped adapter is already open')
         },
@@ -131,15 +137,19 @@ export function postgresAdapter(url = process.env.DATABASE_URL ?? '', opts: Post
         async introspect() {
           return introspect(needActive())
         },
-      },
+      } satisfies Adapter,
       deactivate: () => {
         active = false
       },
+      afterCommit,
     }
   }
 
   const a: Adapter = {
     name: 'postgres',
+    get databaseIdentity() {
+      return databaseIdentity
+    },
 
     async open() {
       if (!url) throw new Error('postgresAdapter needs a connection URL (or DATABASE_URL)')
@@ -153,16 +163,19 @@ export function postgresAdapter(url = process.env.DATABASE_URL ?? '', opts: Post
         })
       if (opts.connect) {
         sql = connect(url, { max: opts.max ?? 10 })
+        databaseIdentity = {}
         return
       }
       const mod = await import('postgres')
       const factory = (mod.default ?? mod) as unknown as (u: string, o: Record<string, unknown>) => Sql
       sql = factory(url, { max: opts.max ?? 10, onnotice: () => {}, types: TEXT_DATES })
+      databaseIdentity = {}
     },
 
     async close() {
       await sql?.end({ timeout: 5 })
       sql = null
+      databaseIdentity = undefined
     },
     async exec(text) {
       await need().unsafe(text)
@@ -191,15 +204,17 @@ export function postgresAdapter(url = process.env.DATABASE_URL ?? '', opts: Post
 
     // A reserved connection, so BEGIN and the body are guaranteed to be the same
     // session rather than two arbitrary members of the pool.
-    async tx(fn) {
+    async tx<T>(fn: (tx: Adapter) => Promise<T>) {
       const conn = await need().reserve()
       const scoped = fromHandle(conn)
+      let result: T
+      let committed: boolean
       try {
         await conn.unsafe('BEGIN')
-        const r = await fn(scoped.adapter)
+        result = await fn(scoped.adapter)
         scoped.deactivate()
-        await conn.unsafe('COMMIT')
-        return r
+        // PostgreSQL can answer COMMIT with ROLLBACK if a statement failed and the body caught it.
+        committed = (await conn.unsafe('COMMIT')).command !== 'ROLLBACK'
       } catch (e) {
         scoped.deactivate()
         await conn.unsafe('ROLLBACK').catch(() => {})
@@ -208,6 +223,8 @@ export function postgresAdapter(url = process.env.DATABASE_URL ?? '', opts: Post
         scoped.deactivate()
         conn.release()
       }
+      if (committed) for (const callback of scoped.afterCommit) callback()
+      return result
     },
 
     quoteIdent(n) {

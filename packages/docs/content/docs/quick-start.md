@@ -24,23 +24,22 @@ Run the `ket` binary from the `@ketvietlab/ketjs` package:
 
 ```bash
 # Run from: /path/to/projects
-npx -y @ketvietlab/ketjs@latest new notes
+npx -y @ketvietlab/ketjs@{{VERSION}} new notes
 cd notes
 npm install
 npm run dev
 ```
 
-Use an exact version such as `@ketvietlab/ketjs@{{VERSION}}` when the scaffold must be reproducible. App
-names accept lowercase letters, digits, and underscores and must start with a letter. To separate
+App names accept lowercase letters, digits, and underscores and must start with a letter. To separate
 the app identifier from its directory name:
 
 ```bash
 # Run from: /path/to/projects
-npx -y @ketvietlab/ketjs@latest new my_app --dir ./my-app
+npx -y @ketvietlab/ketjs@{{VERSION}} new my_app --dir ./my-app
 ```
 
-Keep `@latest` even though npm normally defaults to the latest tag. When invoked inside an existing
-KetJS project, `npx` can reuse that project's locally installed older CLI when no tag is present.
+The version in these commands matches this guide, including when it covers a prerelease. Keep the
+version explicit when running `npx` inside an existing KetJS project so it uses the intended CLI.
 
 The generated deployment listens on `http://127.0.0.1:3000`. Its first boot creates
 `.ket/deployment.db`, applies the composed schema, and serves the workspace's first deployment.

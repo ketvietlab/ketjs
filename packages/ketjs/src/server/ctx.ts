@@ -26,6 +26,7 @@ import { createQueue, queueFor, validateJobInput } from './queue.ts'
 import { nextSequenceNumber } from './sequence.ts'
 import { streamsOf } from './stream.ts'
 import { checkNotification, notificationHub } from './notify.ts'
+import { tracedAll, tracedRun } from './tracing.ts'
 import type { Writer } from './stream.ts'
 import type { Adapter, Ctx, Manifest, Row, Scope, WriteRecord } from '../types.ts'
 
@@ -473,7 +474,9 @@ export function createContext(o: {
       if (!target || typeof value !== 'string' || !value || scopeOf(target) === 'shared') continue
       const p1 = dialect === 'postgres' ? '$1' : '?'
       const p2 = dialect === 'postgres' ? '$2' : '?'
-      const other = await adapter.all(
+      const other = await tracedAll(
+        adapter,
+        fnKey,
         `SELECT 1 AS found FROM ${adapter.quoteIdent(tableNameFor(target))} WHERE ${adapter.quoteIdent('id')} = ${p1} AND ${adapter.quoteIdent('companyId')} <> ${p2}`,
         [value, company],
       )
@@ -580,19 +583,19 @@ export function createContext(o: {
     async all(q) {
       checkQuery(q)
       const { text, params } = scoped(q).toSQL(dialect)
-      return fillPreloads(q, decodeRows(q.model, await adapter.all(text, params)))
+      return fillPreloads(q, decodeRows(q.model, await tracedAll(adapter, fnKey, text, params)))
     },
     async one(q) {
       checkQuery(q)
       const { text, params } = scoped(q).limit(1).toSQL(dialect)
-      const rows = await fillPreloads(q, decodeRows(q.model, await adapter.all(text, params)))
+      const rows = await fillPreloads(q, decodeRows(q.model, await tracedAll(adapter, fnKey, text, params)))
       return rows[0] ?? null
     },
     async count(q) {
       const c = scoped(q).count()
       checkQuery(c)
       const { text, params } = c.toSQL(dialect)
-      const rows = await adapter.all(text, params)
+      const rows = await tracedAll(adapter, fnKey, text, params)
       return Number((rows[0] as { count: number }).count)
     },
     async group(q) {
@@ -601,7 +604,7 @@ export function createContext(o: {
       checkQuery(q)
       const grouped = scoped(q)
       const { text, params } = grouped.toSQL(dialect)
-      const rows = await adapter.all(text, params)
+      const rows = await tracedAll(adapter, fnKey, text, params)
       return rows.map((row) => {
         const aggregates: Record<string, unknown> = {}
         for (const aggregate of grouped.aggregates) {
@@ -643,7 +646,7 @@ export function createContext(o: {
       record({ op: 'delete', model: q.model, where: {} })
       if (dryRun) return { changes: 0 }
       const { text, params } = scoped(q).toSQL(dialect)
-      return adapter.run(text, params)
+      return tracedRun(adapter, fnKey, text, params)
     },
     async commit(cs, where) {
       if (!cs.valid) {
@@ -694,7 +697,7 @@ export function createContext(o: {
         }
       }
       const sql = `SELECT * FROM ${t}` + (conds.length ? ` WHERE ${conds.join(' AND ')}` : '')
-      return decodeRows(model, await adapter.all(sql, params))
+      return decodeRows(model, await tracedAll(adapter, fnKey, sql, params))
     },
     async insert(model, row) {
       need('write', model)
@@ -714,7 +717,9 @@ export function createContext(o: {
       const ks = Object.keys(stamped)
       fresh()
       const sql = `INSERT INTO ${adapter.quoteIdent(tableNameFor(model))} (${ks.map((k) => adapter.quoteIdent(k)).join(', ')}) VALUES (${ks.map(() => ph()).join(', ')})`
-      return adapter.run(
+      return tracedRun(
+        adapter,
+        fnKey,
         sql,
         ks.map((k) => stamped[k]),
       )
@@ -737,7 +742,9 @@ export function createContext(o: {
       const ks = Object.keys(stamped)
       fresh()
       const sql = `INSERT INTO ${adapter.quoteIdent(tableNameFor(model))} (${ks.map((k) => adapter.quoteIdent(k)).join(', ')}) VALUES (${ks.map(() => ph()).join(', ')}) ON CONFLICT DO NOTHING`
-      const result = await adapter.run(
+      const result = await tracedRun(
+        adapter,
+        fnKey,
         sql,
         ks.map((k) => stamped[k]),
       )
@@ -786,7 +793,7 @@ export function createContext(o: {
       const sql =
         `UPDATE ${adapter.quoteIdent(tableNameFor(model))} SET ${sets}` +
         (conds.length ? ` WHERE ${conds.join(' AND ')}` : '')
-      return adapter.run(sql, [
+      return tracedRun(adapter, fnKey, sql, [
         ...pk.map((k) => patch2[k]),
         ...boundWhere.map((k) => where3[k]),
         ...(branchParams ?? []),

@@ -55,13 +55,20 @@ in the same change.
   every manifest and the documented requirement in one release. Run
   `node tools/node-security.mjs --strict-engines` after changing either.
 - Apply the quality contracts in `.github/workflows/verify.yml` (format, lint, terminology, build,
-  dependency boundaries, and types) within the local scope above. Report
+  dependency boundaries, public API snapshots, and types) within the local scope above. Report
   tools that require broader checks rather than silently expanding verification. Documentation-only
   changes require content and diff checks, not a runtime build or test suite.
 - List commands, results, the deployment boundary, and anything not verified in the pull request
   description. After review changes or a rebase, re-run checks affected by those changes.
-- The full suite runs in CI on promotion from `integration` into `develop` and on release pull
-  requests into `master`. Keep that broad gate in CI; do not move it into routine local work.
+- On promotion from `integration` into `develop` and on `fix/release-*` pull requests into `master`,
+  the `tests` check requires the full Linux suite on Node.js 24 and 26 with PostgreSQL 17 and a macOS
+  development smoke check on Node.js 26. A pull request into `master` from any other branch or a fork
+  fails the `tests` check. Keep that broad gate in CI.
+- When changing published declarations, run `npm run build` and `npm run api:snapshot:check`.
+  For an intentional change, regenerate with `npm run api:snapshot:update` after building, then
+  review and commit the diff under `api-snapshots/`. The check uses the declaration target in
+  each published package's export map and follows aliases and transitive references to record
+  signatures, including workspace types that are used but not exported by that entry point.
 
 ## Coordinated versions and audit evidence
 
@@ -84,6 +91,9 @@ in the same change.
   (`version-audit.mjs gate` and `required`).
 - An already published version and tag remain immutable. Audit adoption at the existing VERSION does not
   permit overwriting its packages; future package changes require a new version and the release gates.
+- A SemVer prerelease such as `1.0.0-rc.1` follows the same synchronization and audit process. Publish
+  its matching `v` tag as a GitHub prerelease. The npm workflow publishes the five packages under `next`
+  and preserves `latest` for stable versions.
 
 ## Documentation rules
 

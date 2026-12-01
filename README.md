@@ -16,9 +16,10 @@ change has a commit with a `Version-Reason` trailer and executable documentation
 **[Get started](#get-started)** · [Create a static site](#static-site) ·
 [View packages](#a-small-core-optional-adapters)
 
-> [!WARNING]
-> **KetJS 0.x is preview software.** APIs, data formats, CLI behavior, and deployment assumptions
-> may change without notice. Do not use it for production workloads yet.
+> [!NOTE]
+> **KetJS 1.0 release candidate.** Pin the same exact candidate version across the framework
+> packages you use. Review the [1.0 upgrade guide](packages/docs/content/docs/upgrading.md#current-release-changes)
+> and rehearse the application and datastore upgrade in staging before rolling it out.
 
 ## Compose your application from modules
 
@@ -126,6 +127,9 @@ clients live in the KetSuite source and consume KetJS from npm.
 
 Requires **Node.js 24.22.3 or later on 24.x, or 26.13.1 or later**, and npm.
 
+See the [support policy](https://ketjs.dev/docs/support-policy/) for version and platform support and
+[SECURITY.md](SECURITY.md) for private vulnerability reporting.
+
 ### Fullstack application
 
 ```bash
@@ -186,6 +190,12 @@ transactions, scope, permissions, decimals, time, jobs and tests.
 
 Read [AGENTS.md](AGENTS.md) for repository boundaries, contribution rules, and local verification
 scope. Each package's README describes its public purpose and entry points.
+
+The [public API snapshots](api-snapshots/) record each published entry point's export names,
+TypeScript declarations, and the workspace declarations those signatures rely on. Run
+`npm run build` followed by `npm run api:snapshot:check` to verify them.
+For an intentional API change, run `npm run api:snapshot:update` after building and review the diff
+before committing it.
 
 ## License
 

@@ -13,6 +13,7 @@ export const deployment = defineDeployment({
   name: '__NAME__',
   modules: [authModule, app],
   headless: true,
+  worker: { queues: { default: 1 } },
   serve: {
     sessions: { anonymous: null },
     resolveSession: resolveAuthSession,

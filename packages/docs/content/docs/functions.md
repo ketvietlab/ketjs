@@ -127,7 +127,7 @@ transitively, or of a module it lists in `optional`. Composition checks this for
 | A model or job of a reachable module | Allowed |
 | A model or job of an `optional` module the deployment does not include | Allowed; there is nothing to reach |
 | A model or job that does not exist in a module the deployment includes | Error: `E_FN_EFFECT` or `E_JOB_EFFECT` |
-| A module that is neither reachable nor `optional` | Error for a job and for any enqueue; a function's `read:` or `write:` is a `contract_warning` until 1.0, then an error |
+| A module that is neither reachable nor `optional` | Composition fails with `E_FN_EFFECT_NOT_DEPENDED` or `E_JOB_EFFECT_NOT_DEPENDED` when the effect targets a model or job in an unrelated installed module. A function's `read:` or `write:` to an unlisted, absent module also fails with `E_FN_EFFECT_NOT_DEPENDED`. |
 
 Use `optional` for a soft integration — a CRM screen that also shows sales orders when the sales module
 is installed — and decide at run time whether to use it:
@@ -151,9 +151,9 @@ export const crm = defineModule({
 })
 ```
 
-`optional` does not order composition and cannot replace `depends` for a module whose models this one
-extends or whose joints it fills. Warnings are kept on `manifest.diagnostics`, printed by `ket check`
-(which fails on them with `--strict`) and logged as `contract_warning` on every boot.
+Use `depends` for models this module extends and joints it fills. `optional` does not order composition.
+`compose()` binds function and job handlers to the manifest it returns. Pass that manifest to `callFn()`
+when calling operations directly, including in tests.
 
 ## Function context
 

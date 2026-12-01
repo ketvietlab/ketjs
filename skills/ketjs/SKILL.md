@@ -34,13 +34,20 @@ you read in the pull request description. A change whose author cannot name the 
   git show v0.6.2:packages/docs/content/docs/functions.md
   ```
 
-  https://ketjs.dev serves the latest published release, which may be ahead of the consumer.
+  https://ketjs.dev serves the deployed framework version, which may be a prerelease. npm `latest`
+  follows stable releases and `next` follows prereleases. Use the version installed in the consumer
+  to choose the matching documentation tag.
 - **Always read** for any change that writes data: `functions.md`, `data.md`, `models.md`, `authorization.md`.
 - **Always read** for any change to browser code (islands, client scripts, forms, behaviors):
   `rendering.md`, `view-effects-data.md`, `view-forms.md`, `form-actions.md`, `form-validation.md`,
   and, where the installed ketjs-view has them, `view-stores.md` and `view-mirror.md`.
 - **When the KetJS version changes:** read `upgrading.md` and `release-notes.md` for every version
-  between the old and the new one.
+  between the old and the new one. Use **Persisted format contracts** in `upgrading.md` when the
+  application needs existing migrations, sessions, durable jobs, idempotency records, or stream
+  cursors to remain readable.
+- **When using experimental APIs:** read the compatibility policy in `api.md`. Mirror, island stores,
+  form actions and edit sessions, and agent capability descriptors may change in minor releases.
+  Check the consumer's pinned version and review `upgrading.md` before upgrading it.
 - If the task matches no row below, read `index.md` and `api.md` to find the page. Do not guess.
 
 | Area | Pages |
@@ -55,12 +62,28 @@ you read in the pull request description. A change whose author cannot name the 
 | Presentation | `themes.md`, `menus-i18n.md`, `reports.md` |
 | Runtime services | `jobs.md`, `integrations.md`, `logging.md` |
 | Verify and deploy | `testing.md`, `deployment.md`, `benchmarks.md` |
-| Reference and evolution | `api.md`, `architecture-decisions.md`, `upgrading.md`, `release-notes.md`, `open-questions.md` |
+| Reference and evolution | `api.md`, `architecture-decisions.md`, `upgrading.md`, `release-notes.md`, `support-policy.md`, `open-questions.md` |
 | Working on KetJS itself, not a consumer | `contributing.md`, `releasing.md`, `module-installation-plan.md` |
+
+Use `support-policy.md` to check versioning and deprecations, supported Node.js and PostgreSQL versions,
+and the platform matrix. Follow [`SECURITY.md`](https://github.com/ketvietlab/ketjs/security/policy) for
+private vulnerability reporting.
 
 For a scaffolded app's `npm run dev`, use the **Development islands** contract in
 `quick-start.md`. A `browserOnly` path is used exclusively by browser code; shared
 rendering sources follow the server restart path.
+
+`ket serve` binds to `127.0.0.1` by default. Set `HOST=0.0.0.0` when a deployment needs to listen
+on all IPv4 interfaces. See `cli-config.md` and `deployment.md` for runtime configuration.
+Use `/_ket/health/live` for HTTP liveness and `/_ket/health/ready` for readiness. The
+[deployment guide](https://ketjs.dev/docs/deployment/#health-and-graceful-shutdown) covers
+the optional `serve.readiness` check and shutdown behavior.
+`/_ket/agent` and `/_ket/manifest` are available only with `KET_DEV=1`. Production `/_ket/health`
+returns only `{ "ok": true }`. Use `ket agent` and `ket manifest` to inspect the workspace in any mode.
+
+For `ket new` containers, follow **Containerize a scaffolded application** in `deployment.md`.
+Build one image from the npm lockfile for both roles. The generated image defaults to `serve` and
+sets `HOST=0.0.0.0`. Override the command for `worker` and disable the HTTP readiness check.
 
 ## 1. One helper per need, per consumer
 
@@ -190,6 +213,9 @@ For a domain refusal that is not a conflict (a rule says no), write it one way:
   identity.
 - Keep the input small: store payloads in models or storage, and enqueue references.
 - Declare every data, enqueue, storage and transport effect. Check the abort signal during long work.
+- Configure built-in SMTP with `smtpTransport()` from `@ketvietlab/ketjs/smtp` in `serve.openTransport`.
+  Keep credentials in deployment secrets and plan for duplicate delivery on retry. See the SMTP section
+  of `integrations.md` for TLS, authentication, and receipt behavior.
 - `uniqueKey` coalesces **active** jobs with the same name and key in the same company. A job that
   re-enqueues itself with its own `uniqueKey` is merged into itself and the chain stops. Use a schedule
   for recurring work.
@@ -197,11 +223,53 @@ For a domain refusal that is not a conflict (a rule says no), write it one way:
 - A sweep job states which records it covers. When you add a new kind of record, check that the sweep
   sees it.
 
+### Lifecycle tracing
+
+Subscribe before serving or working. The channels are `ketjs:request`, `ketjs:function`,
+`ketjs:query` and `ketjs:job`. A validated incoming `traceparent` flows through function calls,
+durable enqueues and worker attempts. Use the [logging guide](https://ketjs.dev/docs/logging/#lifecycle-tracing)
+for payloads and for an OpenTelemetry bridge that preserves local parent spans across all four channels.
+For a worker-only OpenTelemetry attachment, load this code after starting your application's SDK.
+
+```ts
+// File: src/telemetry/worker.ts
+import { tracingChannel } from 'node:diagnostics_channel'
+import { ROOT_CONTEXT, SpanStatusCode, propagation, trace, type Span } from '@opentelemetry/api'
+import type { TraceEnd, TraceError, TraceSpan } from '@ketvietlab/ketjs'
+
+const tracer = trace.getTracer('ketjs')
+const spans = new WeakMap<TraceSpan, Span>()
+tracingChannel('ketjs:job').subscribe({
+  start(message) {
+    const span = message as TraceSpan
+    const parent = span.traceparent
+      ? propagation.extract(ROOT_CONTEXT, { traceparent: span.traceparent })
+      : ROOT_CONTEXT
+    spans.set(span, tracer.startSpan('ketjs.job', {}, parent))
+  },
+  error(message) {
+    const { span, code } = message as TraceError
+    spans.get(span)?.setStatus({ code: SpanStatusCode.ERROR, message: code })
+  },
+  end(message) {
+    spans.get((message as TraceEnd).span)?.end()
+  },
+})
+```
+
 ## 10. HTTP responses
 
 - Answer with the response helpers. `text()`, `bytes()` and `streamed()` refuse markup types (HTML, SVG,
   XML, every `+xml`). Markup goes through `raw(value, { type })`, and you escape every value yourself.
 - Build HTML through safe HTML. Never concatenate user data into markup.
+- KetJS sets frame protection and HTTPS-only HSTS by default. Its markup CSP gives each response a
+  new nonce, wires the island bootstrap automatically, and prevents caching with `no-store`. Use
+  `cspNonce(req)` for trusted app scripts. An explicit route CSP controls that response. When it uses
+  the KetJS nonce, the bootstrap and `no-store` still apply. When upgrading, check existing scripts,
+  frames, external resources and TLS proxy configuration against [HTTP security headers](https://ketjs.dev/docs/deployment/#http-security-headers).
+- Grant [cross-origin access](https://ketjs.dev/docs/http/#cross-origin-browser-access) only on the
+  route or HTTP binding that needs it. Use an exact origin allowlist when credentials are needed.
+  Session-authenticated binding writes still go through their same-origin CSRF check.
 
 ## 11. Browser state: every piece of state has one owner
 
@@ -251,9 +319,9 @@ Rules that hold in every case:
 
 - `defineModule` with `depends` for hard requirements and `optional` for soft integrations. Decide at
   run time whether an optional module is present (`ctx.manifest.models[...]`).
-- An effect on a module that is neither reachable nor optional is an error for jobs and enqueues, and a
-  `contract_warning` for function reads and writes until 1.0. Treat the warning as an error:
-  `ket check --strict` fails on it.
+- Composition rejects function and job effects outside the module itself, its transitive `depends`,
+  and its declared `optional` modules. `ket check` fails on those errors. Use `--strict` to fail on
+  token conflict warnings too. `compose()` binds handlers to its manifest.
 - Integration between modules (for example, a sale that raises an invoice) is a named wrapper exported
   by a bridge module and composed in the deployment. A reusable module does not import a private one.
 

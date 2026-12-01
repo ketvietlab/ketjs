@@ -3,6 +3,7 @@
 // not a log, so it gets a keyed table.
 
 import type { Adapter } from '../types.ts'
+import { oncePerDatabase } from './system-schema.ts'
 
 export const IDEM_DDL = `
 CREATE TABLE IF NOT EXISTS ket_idem (
@@ -19,12 +20,15 @@ export const IDEM_DDL_PG = IDEM_DDL.replace('created_at TEXT NOT NULL', 'created
 
 export type IdemRecord = { state: 'pending' | 'done'; result: unknown; digest: string | null }
 
-export async function createIdempotency(adapter: Adapter, o: { now?: () => string } = {}) {
+export const ensureIdempotencySchema = oncePerDatabase(async (adapter) => {
   const pg = adapter.name === 'postgres'
   await adapter.exec(pg ? IDEM_DDL_PG : IDEM_DDL)
   const table = (await adapter.introspect()).ket_idem ?? {}
   if (!('digest' in table)) await adapter.exec('ALTER TABLE ket_idem ADD COLUMN digest TEXT')
+})
 
+export async function createIdempotency(adapter: Adapter, o: { now?: () => string } = {}) {
+  await ensureIdempotencySchema(adapter)
   return idempotencyStore(adapter, o)
 }
 

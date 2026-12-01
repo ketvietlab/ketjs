@@ -8,6 +8,8 @@ order: 5
 A browser form needs a draft, validation feedback, submission state and a clear owner for DOM effects.
 ketjs-view provides controllers and an adapter while the application supplies markup and domain commands.
 
+Edit sessions and their native control adapter are [experimental](/docs/api/#compatibility-policy).
+
 :::note[Requires ketjs-view 0.4.0]
 `createFormSession`, `attachForm` and `formActionTransport` require ketjs-view 0.4.0 or later.
 The existing `createForm` controller remains supported. Install the same released framework
