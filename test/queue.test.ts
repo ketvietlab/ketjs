@@ -11,7 +11,6 @@ import {
   createQueue,
   defineDeployment,
   defineModule,
-  registerFunctions,
   sqliteAdapter,
   streamsOf,
 } from '@ketvietlab/ketjs'
@@ -136,7 +135,6 @@ test('enqueue is refused unless the producer declares the exact job effect', asy
   })
   const adapter = sqliteAdapter()
   await adapter.open()
-  registerFunctions([module])
   await assert.rejects(
     () =>
       callFn(
@@ -173,14 +171,42 @@ test('queue schema migrates v1 rows instead of abandoning pending work', async (
   assert.equal(migrated[0]?.id, 'legacy-1')
   assert.equal(migrated[0]?.state, 'available')
   assert.deepEqual(migrated[0]?.args, { id: 'legacy' })
+  assert.equal(migrated[0]?.traceparent, null)
   await adapter.close()
+})
+
+test('an existing SQLite queue gains a nullable traceparent without losing its jobs', async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'ket-queue-upgrade-'))
+  const file = join(dir, 'jobs.db')
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  const before = sqliteAdapter(file)
+  await before.open()
+  let id: string
+  try {
+    const queue = await createQueue(before)
+    id = (await queue.enqueue('tasks.deliver', { id: 'old' })).id
+    await before.exec('ALTER TABLE ket_job DROP COLUMN traceparent')
+  } finally {
+    await before.close()
+  }
+
+  const after = sqliteAdapter(file)
+  await after.open()
+  try {
+    const queue = await createQueue(after)
+    assert.equal((await queue.get(id))?.traceparent, null)
+    assert.deepEqual((await queue.get(id))?.args, { id: 'old' })
+    const next = await queue.enqueue('tasks.deliver', { id: 'new' })
+    assert.equal((await queue.get(next.id))?.traceparent, null)
+  } finally {
+    await after.close()
+  }
 })
 
 test('transactional enqueue rolls back with business data and captures actor/scope on commit', async () => {
   const adapter = sqliteAdapter()
   await adapter.open()
   const manifest = compose([tasks], { headless: true, companies: true })
-  registerFunctions([tasks])
 
   await assert.rejects(
     () =>

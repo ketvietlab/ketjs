@@ -13,7 +13,7 @@
 import { mkdirSync, writeFileSync, existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-const VERSION = '0.9.0'
+const VERSION = '1.0.0-rc.1'
 const SPEC_VERSION = '0.1.41'
 const TEMPLATES = new URL('./templates/', import.meta.url)
 
@@ -27,6 +27,8 @@ const LAYOUT: Array<[string, (name: string) => string]> = [
   ['openapi.ts.tmpl', () => 'tools/openapi.ts'],
   ['deployment.test.ts.tmpl', () => 'test/deployment.test.ts'],
   ['gitignore.tmpl', () => '.gitignore'],
+  ['Dockerfile.tmpl', () => 'Dockerfile'],
+  ['dockerignore.tmpl', () => '.dockerignore'],
 ]
 
 const render = (template: string, name: string): string =>

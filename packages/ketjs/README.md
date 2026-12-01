@@ -4,7 +4,8 @@ KetJS is a module-composable, SSR-first full-stack framework for Node.js. It pro
 migrations, typed functions, jobs, themes, fragment navigation, and persistent islands without a
 required application-server dependency.
 
-> KetJS 0.x is preview software. APIs and deployment contracts may change before 1.0.
+> **KetJS 1.0 release candidate.** Pin the exact candidate version and review the
+> [1.0 upgrade guide](../docs/content/docs/upgrading.md#current-release-changes) before upgrading a deployment.
 
 Fragment navigation preserves a requested URL anchor when Fetch returns the same destination
 without its fragment. History, anchor focus and `ket:navigation-complete` use that complete URL.
@@ -27,6 +28,9 @@ npm run dev
 
 The generated project uses SQLite by default, contains a real module and integration test, and runs
 at `http://127.0.0.1:3000`.
+
+Both starters include a `Dockerfile` and `.dockerignore`. Build one image for the HTTP and worker
+roles using the [container deployment recipe](../docs/content/docs/deployment.md#containerize-a-scaffolded-application).
 
 `npm run dev` uses `ket dev --source` with incremental TypeScript checks. Add
 `ket.dev.json` to declare browser island source entries. KetJS rebuilds the entries affected
@@ -94,6 +98,9 @@ an ingress; otherwise all clients behind that ingress share a peer rate window. 
 and wildcard trust are not accepted. The edge must append or replace forwarding headers and the
 application listener must be reachable only through that edge. See the generated deployment guide.
 
+When updating a deployment with an existing datastore, follow the
+[persisted format contracts](https://ketjs.dev/docs/upgrading/#persisted-format-contracts).
+
 ## Install in an existing project
 
 ```bash
@@ -112,6 +119,42 @@ import { defineDeployment, defineModule, defineWorkspace } from '@ketvietlab/ket
 validation when starting their runtime. Workspace validation still covers every deployment in
 the declared workspace, including configured job queues.
 
+Function and job effects are limited to the declaring module, its transitive `depends`, and its
+declared `optional` modules. `ket check` fails on composition errors. Use `ket check --strict`
+to fail on token conflict warnings too. `compose()` binds function and job handlers to the manifest.
+
+`ket serve` listens on `127.0.0.1` by default. Set `HOST=0.0.0.0` to listen on all IPv4 interfaces.
+The server returned by `await createKetServer(...)` accepts `listen(port, host)`. The optional
+`host` is passed to Node. Pass `0` as the port to let Node select an ephemeral port.
+
+HTTP deployments serve `GET` and `HEAD` at `/_ket/health/live` and `/_ket/health/ready`.
+Readiness succeeds after boot and returns 503 during shutdown while HTTP can still respond.
+Configure `serve.readiness` for a time-bounded datastore check. See the
+[deployment guide](https://ketjs.dev/docs/deployment/#health-and-graceful-shutdown).
+`/_ket/health` returns only `{ "ok": true }` in production. Set `KET_DEV=1` in development to
+include health diagnostics and enable `/_ket/agent` and `/_ket/manifest`. The `ket agent` and
+`ket manifest` CLI commands read the workspace directly.
+
+KetJS supplies default frame protection and an HTTPS-only HSTS header. Its markup CSP uses a
+new nonce for each response, including island bootstraps. Use `cspNonce(req)` for trusted
+application scripts and configure `serve.securityHeaders` for TLS termination or directive
+overrides. CORS is opt-in on individual routes and `httpRoutes()` bindings. See the
+[deployment guide](https://ketjs.dev/docs/deployment/#http-security-headers) and
+[HTTP guide](https://ketjs.dev/docs/http/#cross-origin-browser-access) for policies and upgrade steps.
+
+The built-in adapters prepare queue and idempotency tables on first use for each open
+database connection or pool. Transactions reuse that setup after it commits, while jobs
+and idempotency records still use the connection of the transaction that writes them.
+
+Node diagnostics channels expose the lifecycles of HTTP requests, functions, context database
+queries and job attempts. Incoming W3C trace context follows function calls into durable jobs
+and is restored by the worker. See the [logging guide](https://ketjs.dev/docs/logging/#lifecycle-tracing)
+for the event contract and an OpenTelemetry attachment.
+
+For outbound email, use `smtpTransport()` from `@ketvietlab/ketjs/smtp` in `serve.openTransport`.
+It supports STARTTLS and implicit TLS without adding dependencies. See the
+[SMTP transport guide](../docs/content/docs/integrations.md#smtp-transport) for configuration and receipts.
+
 ## Generate API contracts
 
 `ket openapi --deployment NAME --out openapi/NAME.json` generates an OpenAPI 3.1 document from the compiled
@@ -121,7 +164,12 @@ deployment name and `--options FILE` for JSON metadata and security definitions.
 
 Documentation and source: [github.com/ketvietlab/ketjs](https://github.com/ketvietlab/ketjs)
 
+The `agentTools`, `agentDescriptor`, and `compositionSchema` exports are experimental. See the
+[compatibility policy](../docs/content/docs/api.md#compatibility-policy) for upgrade expectations.
+
 ## Transactional form actions
+
+`defineFormAction` and `FormActionInput` are experimental. They may change in a minor release.
 
 `defineFormAction(contract, { effects, handler })` declares an ordinary permission- and scope-checked
 function. It validates shared nested values, requires an idempotency key, and commits database writes

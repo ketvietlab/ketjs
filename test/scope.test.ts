@@ -9,7 +9,6 @@ import {
   deleteFrom,
   eq,
   migrateOne,
-  registerFunctions,
   sqliteAdapter,
   diffManifests,
   agentTools,
@@ -126,7 +125,6 @@ async function boot(): Promise<Adapter> {
   const db = sqliteAdapter()
   await db.open()
   await migrateOne(db, manifest)
-  registerFunctions([ledger])
   return db
 }
 
@@ -550,6 +548,7 @@ test('scope: a transaction rolls back every write together', async () => {
   const db = await boot()
   const risky = defineModule({
     name: 'risky',
+    depends: ['ledger'],
     functions: {
       pair: defineFn({
         input: {},
@@ -564,7 +563,6 @@ test('scope: a transaction rolls back every write together', async () => {
     },
   })
   const m = compose([ledger, risky], { headless: true, companies: true })
-  registerFunctions([ledger, risky])
   await assert.rejects(() => callFn('risky.pair', {}, { adapter: db, manifest: m, scope: A }), /boom/)
   assert.equal((await db.all('SELECT * FROM ledger_invoice', [])).length, 0, 'neither write survived')
   await db.close()
@@ -574,6 +572,7 @@ test('scope: a transaction keeps the company it was opened with', async () => {
   const db = await boot()
   const ok = defineModule({
     name: 'ok',
+    depends: ['ledger'],
     functions: {
       pair: defineFn({
         input: {},
@@ -590,7 +589,6 @@ test('scope: a transaction keeps the company it was opened with', async () => {
     },
   })
   const m = compose([ledger, ok], { headless: true, companies: true })
-  registerFunctions([ledger, ok])
   assert.equal((await callFn('ok.pair', {}, { adapter: db, manifest: m, scope: A })).value, 1)
   await db.close()
 })
@@ -618,7 +616,6 @@ test('effects: an undeclared preload is refused whether or not the table has row
   const adapter = sqliteAdapter()
   await adapter.open()
   await migrateOne(adapter, manifest)
-  registerFunctions([m])
   const scope = { company: 'c1', branches: null }
 
   const refused = async (why: string) => {
@@ -656,7 +653,6 @@ test('effects: a preload of a relation nobody declared is named, not silently em
   const adapter = sqliteAdapter()
   await adapter.open()
   await migrateOne(adapter, manifest)
-  registerFunctions([m])
   await assert.rejects(
     () => callFn('norel.go', {}, { adapter, manifest, scope: { company: 'c1', branches: null } }),
     (e: unknown) => {
@@ -690,7 +686,6 @@ test('del: a select handed to db.del is refused, because it would delete nothing
   const adapter = sqliteAdapter()
   await adapter.open()
   await migrateOne(adapter, manifest)
-  registerFunctions([m])
   await adapter.run('INSERT INTO del_thing (id) VALUES (?)', ['t1'])
   const scope = { company: 'c1' }
 

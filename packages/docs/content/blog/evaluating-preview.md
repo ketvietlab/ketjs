@@ -8,7 +8,7 @@ order: 8
 ---
 Trying a framework should answer a concrete engineering question. A successful counter demo establishes that interaction works; it does not establish that your team can maintain an application with permissions, database migrations and background jobs.
 
-KetJS **0.2.0 is Preview software in active review**. APIs and deployment contracts may change before 1.0, and the project is not ready for production workloads. That makes a bounded evaluation project more useful than an early commitment of important business data.
+This guide was written during the KetJS 0.2.0 preview. The same evaluation process applies to the 1.0 release candidate. For the current package version and changes that affect an existing application, use the [release notes](/docs/release-notes/) and [upgrade guide](/docs/upgrading/).
 
 The objective is to discover whether the framework's boundaries fit your application and to produce specific evidence where they do not.
 
@@ -64,7 +64,7 @@ Also observe debugging cost. Can your team identify a rejected effect, inspect a
 
 Read [release notes](/docs/release-notes/) and [the upgrade guide](/docs/upgrading/) before changing the pinned version. Rebuild the evaluation, inspect relevant migration changes and rerun its focused acceptance checks.
 
-Keep a record of changed contracts and any manual adaptation. Preview software may require those adaptations; the useful question is whether the project communicates them clearly enough for your team to manage.
+Keep a record of changed contracts and any manual adaptations. Check the [support policy](/docs/support-policy/) for compatibility commitments and the [API compatibility policy](/docs/api/#compatibility-policy) for experimental APIs your evaluation uses.
 
 Avoid claiming that a passing compile proves an upgrade preserved business behavior. A field can retain its TypeScript type while its validation, scope or execution semantics change. The evaluation's behavioral checks are what connect the old and new versions.
 

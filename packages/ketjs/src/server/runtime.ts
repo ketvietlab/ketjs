@@ -54,18 +54,6 @@ export async function bootRuntimeFromSpec(
   })
   if (options.port !== undefined) config.port = options.port
 
-  // Redaction and isolation are applied here rather than left to whoever opened the
-  // driver, so a deployment's own sink is held to the same rules as the built-in
-  // ones. Isolation sits innermost, against the sink itself: a record is emitted
-  // after a function has already committed and after an idempotency key has been
-  // marked done, so a throw from a sink would report a failure for work that
-  // succeeded. "A sink never breaks the work it describes" has to be structural
-  // rather than something every deployment remembers. The level filter is
-  // outermost, so a record nobody will keep is never redacted at all.
-  const opened = await (options.openLog ?? spec.serve?.openLog ?? logFromConfig)(config)
-  const log = leveledLog(redactLog(isolatedLog(opened, consoleLog())), config.logLevel)
-  const logger = createLogger(log, { deployment: spec.name, process: options.role ?? 'http' })
-
   const modules = [...spec.modules, ...(spec.theme ? [spec.theme] : []), ...(spec.themes ?? [])]
   const manifest =
     composed ??
@@ -81,6 +69,18 @@ export async function bootRuntimeFromSpec(
   // anything in front of it may keep them until the bytes change.
   await fingerprintAssets(manifest)
 
+  // Redaction and isolation are applied here rather than left to whoever opened the
+  // driver, so a deployment's own sink is held to the same rules as the built-in
+  // ones. Isolation sits innermost, against the sink itself: a record is emitted
+  // after a function has already committed and after an idempotency key has been
+  // marked done, so a throw from a sink would report a failure for work that
+  // succeeded. "A sink never breaks the work it describes" has to be structural
+  // rather than something every deployment remembers. The level filter is
+  // outermost, so a record nobody will keep is never redacted at all.
+  const opened = await (options.openLog ?? spec.serve?.openLog ?? logFromConfig)(config)
+  const log = leveledLog(redactLog(isolatedLog(opened, consoleLog())), config.logLevel)
+  const logger = createLogger(log, { deployment: spec.name, process: options.role ?? 'http' })
+
   logger.info('boot', {
     driver: opened.name,
     level: config.logLevel,
@@ -92,8 +92,7 @@ export async function bootRuntimeFromSpec(
     // cannot derive the same trace for one request.
     traceKeyed: Boolean(config.secret),
   })
-  // Contract problems composition reports without failing. Logged on every boot
-  // rather than once at build time, because some of them become errors in 1.0.
+  // Token conflicts are nonfatal and reported on every successful boot.
   for (const warning of manifest.diagnostics ?? [])
     logger.warn('contract_warning', {
       code: warning.code,

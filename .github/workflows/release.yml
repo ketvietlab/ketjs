@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: Existing release tag to publish, for example v0.1.3
+        description: Tag of an existing published GitHub release, for example v0.1.3
         required: true
         type: string
 
@@ -35,18 +35,17 @@ jobs:
           cache: npm
           registry-url: https://registry.npmjs.org
 
+      - name: verify release tag and GitHub prerelease status
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.event.release.tag_name || inputs.tag }}
+        run: |
+          gh release view --repo "$GITHUB_REPOSITORY" --json isDraft,isPrerelease -- "$RELEASE_TAG" |
+            node tools/release.mjs verify-release
+
       - run: npm ci
       - uses: ./.github/actions/build
-
-      - name: release tag matches package version
-        env:
-          RELEASE_TAG: ${{ github.event.release.tag_name || inputs.tag }}
-        run: >-
-          node --input-type=module --eval
-          "import fs from 'node:fs';
-          const version = fs.readFileSync('VERSION', 'utf8').trim();
-          if (process.env.RELEASE_TAG !== 'v' + version)
-          throw new Error('release tag ' + process.env.RELEASE_TAG + ' does not match v' + version)"
 
       - uses: ./.github/actions/task-cache
         with:

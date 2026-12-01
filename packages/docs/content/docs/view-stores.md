@@ -5,6 +5,8 @@ group: ketjs-view and KTL
 order: 4
 ---
 
+Island stores are [experimental](/docs/api/#compatibility-policy).
+
 `@ketvietlab/ketjs-view/store` groups the state of one island instance:
 
 - its signals and derived values;

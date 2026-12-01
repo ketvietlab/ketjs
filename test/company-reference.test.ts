@@ -1,14 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
-import {
-  callFn,
-  compose,
-  defineModule,
-  migrateOne,
-  registerFunctions,
-  sqliteAdapter,
-} from '@ketvietlab/ketjs'
+import { callFn, compose, defineModule, migrateOne, sqliteAdapter } from '@ketvietlab/ketjs'
 import type { Adapter, Ctx, Manifest, Scope } from '@ketvietlab/ketjs'
 import { postgresAdapter } from '@ketvietlab/ketjs-postgres'
 import { adminUrl, live } from './postgres-live.ts'
@@ -70,7 +63,6 @@ const prepare = async (adapter: Adapter): Promise<Manifest> => {
   const manifest = compose([ledger], { companies: true })
   await adapter.open()
   await migrateOne(adapter, manifest)
-  registerFunctions([ledger])
   const at = (company: string) => ({ adapter, manifest, scope: { company } })
   await callFn('ledger.addAccount', { id: 'acme-cash', name: 'Cash' }, at('acme'))
   await callFn('ledger.addAccount', { id: 'globex-cash', name: 'Cash' }, at('globex'))

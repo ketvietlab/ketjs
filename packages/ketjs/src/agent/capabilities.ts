@@ -8,6 +8,7 @@
 import { mutates } from '../kernel/effects.ts'
 import type { Manifest } from '../types.ts'
 
+/** @experimental */
 export type AgentTool = {
   name: string
   description: string
@@ -36,6 +37,7 @@ const JSON_TYPE: Record<string, string> = {
   json: 'object',
 }
 
+/** @experimental */
 export function agentTools(manifest: Manifest): AgentTool[] {
   const tools: AgentTool[] = []
   for (const [key, fn] of Object.entries(manifest.functions)) {
@@ -68,6 +70,7 @@ export function agentTools(manifest: Manifest): AgentTool[] {
 }
 
 // The safest write surface an agent has: schema-validated composition data, not code.
+/** @experimental */
 export type CompositionSchema = {
   /** What a page may be composed of, and what each part accepts. */
   sections: Record<string, { by: string; title: string; settings: Record<string, string> }>
@@ -78,6 +81,7 @@ export type CompositionSchema = {
   taxonomies: Manifest['taxonomies']
 }
 
+/** @experimental */
 export function compositionSchema(manifest: Manifest): CompositionSchema {
   const joints: CompositionSchema['joints'] = {}
   for (const [key, j] of Object.entries(manifest.joints)) {
@@ -104,6 +108,7 @@ export function compositionSchema(manifest: Manifest): CompositionSchema {
 }
 
 // What an agent is allowed to read to orient itself, in one call.
+/** @experimental */
 export function agentDescriptor(manifest: Manifest) {
   return {
     ket: manifest.ket,

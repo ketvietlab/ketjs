@@ -1,7 +1,7 @@
 {
   "name": "ketjs-monorepo",
   "private": true,
-  "version": "0.9.0",
+  "version": "1.0.0-rc.1",
   "type": "module",
   "license": "MIT",
   "engines": {
@@ -25,6 +25,8 @@
     "bench:queue": "npm run build --silent && node .build/bench/queue.bench.js",
     "audit:zero-dep": "npm run build --silent && node .build/tools/zero-dep-audit.js",
     "audit:terminology": "node tools/terminology-audit.mjs",
+    "api:snapshot:check": "node tools/api-snapshot.mjs check",
+    "api:snapshot:update": "node tools/api-snapshot.mjs update",
     "release:check": "npm run verify && node tools/release.mjs check",
     "release:pack": "npm run build --silent && node tools/release.mjs pack",
     "version:sync": "node tools/version.mjs sync",
@@ -35,7 +37,7 @@
     "format": "biome format --write",
     "format:check": "biome format",
     "lint": "biome lint",
-    "verify": "node tools/ci-task-cache.mjs run format && node tools/ci-task-cache.mjs run lint && npm run audit:terminology && npm run build && node .build/tools/zero-dep-audit.js && node tools/ci-task-cache.mjs run types && npm run test:built",
+    "verify": "node tools/ci-task-cache.mjs run format && node tools/ci-task-cache.mjs run lint && npm run audit:terminology && npm run build && node .build/tools/zero-dep-audit.js && node --test tools/api-snapshot.test.mjs && npm run api:snapshot:check && node tools/ci-task-cache.mjs run types && npm run test:built",
     "ket": "npm run build --silent && node packages/ketjs/dist/cli.js",
     "test:one": "npm run build --silent && node tools/test-one.mjs",
     "ci:task": "node tools/ci-task-cache.mjs run",

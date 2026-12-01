@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
+import { parseContent } from '../site/content.mjs'
 import { expandVersion, frameworkVersion } from '../site/release.ts'
 
 test('the website displays its installed npm runtime version independently of framework source', () => {
@@ -11,7 +12,22 @@ test('the website displays its installed npm runtime version independently of fr
   assert.equal(frameworkVersion, installed.version)
   assert.equal(frameworkVersion, manifest.dependencies['@ketvietlab/ketjs-view'])
   assert.equal(frameworkVersion, manifest.devDependencies['@ketvietlab/ketjs-view-tools'])
-  assert.match(frameworkVersion, /^\d+\.\d+\.\d+$/)
+})
+
+test('versioned release-note headings expand in the table of contents and anchor links', () => {
+  const page = parseContent(
+    '---\ntitle: Release notes\ndescription: Coordinated package changes\n---\n## What {{VERSION}} changes\n\n## What {{VERSION}} fixes\n',
+    { slug: 'release-notes' },
+  )
+  const versionId = frameworkVersion.toLowerCase().split(/[.-]+/).filter(Boolean).join('-')
+  assert.deepEqual(page.toc, [
+    { depth: 2, id: `what-${versionId}-changes`, title: `What ${frameworkVersion} changes` },
+    { depth: 2, id: `what-${versionId}-fixes`, title: `What ${frameworkVersion} fixes` },
+  ])
+  for (const { id } of page.toc) {
+    assert.ok(page.html.includes(`<h2 id="${id}">`))
+    assert.ok(page.html.includes(`href="#${id}"`))
+  }
 })
 
 test('learning labs pin the same published framework version as the documentation runtime', () => {

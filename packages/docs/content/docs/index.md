@@ -155,6 +155,7 @@ Check the current package boundaries and upgrade requirements. Review design dec
 6. [Publishing packages](/docs/releasing/)
 7. [Plan: installing modules](/docs/module-installation-plan/)
 8. [Plan: calling functions from Mirror](/docs/view-functions-plan/)
+9. [Support policy](/docs/support-policy/)
 
 </section>
 

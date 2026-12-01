@@ -11,13 +11,18 @@ export class FormActionRefusal extends Error {
   }
 }
 
+/** @experimental */
 export type FormActionInput<T extends FormValues> = {
   recordId: string
   expectedRevision: string | null
   values: T
 }
 
-/** Declare an ordinary function with the shared form contract and atomic receipt semantics. */
+/**
+ * Declare an ordinary function with the shared form contract and atomic receipt semantics.
+ *
+ * @experimental
+ */
 export function defineFormAction<T extends FormValues, R = unknown>(
   contract: FormContract<T>,
   spec: {

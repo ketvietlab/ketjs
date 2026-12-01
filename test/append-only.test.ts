@@ -10,7 +10,6 @@ import {
   diffManifests,
   eq,
   migrateOne,
-  registerFunctions,
   schemaFromManifest,
   sqliteAdapter,
   type Adapter,
@@ -87,7 +86,6 @@ const boot = async (t: TestContext): Promise<{ adapter: Adapter; manifest: Manif
   await adapter.open()
   t.after(() => adapter.close())
   const manifest = manifestOf()
-  registerFunctions([timeline])
   await migrateOne(adapter, manifest)
   return { adapter, manifest }
 }

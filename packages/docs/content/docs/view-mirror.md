@@ -5,6 +5,8 @@ group: ketjs-view and KTL
 order: 3
 ---
 
+Mirror is [experimental](/docs/api/#compatibility-policy).
+
 `@ketvietlab/ketjs-view/mirror` keeps what an API answered: keyed, shared between readers and refreshed
 in the background. The browser holds a mirror of server state, never the truth. Mirror performs no I/O
 of its own: every load and write is a function you pass in, so it works with any HTTP, GraphQL or SDK

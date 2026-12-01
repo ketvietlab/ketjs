@@ -42,6 +42,9 @@ start a build, so keep it out of source and recreate the hook if it leaks.
 Edit the root `VERSION` file only. It is the authoritative version for the five framework packages,
 scaffolds, documentation runtime and learning labs. Manifests, npm locks and the browser-safe docs constant
 are generated mirrors. The checker rejects drift rather than silently repairing it in CI.
+Use a SemVer prerelease suffix for a release candidate, for example `1.0.0-rc.1`. Stable and prerelease
+versions use the same exact pins, `Version-Reason` trailer and `CHANGE_LOG` evidence. The framework
+version and the `NODE_ENGINES` requirement are independent.
 
 ```bash
 # Run from: /path/to/ketjs
@@ -99,7 +102,11 @@ change published packages or tags. The current version always needs an exact VER
 and fresh source, document and consumer evidence, even when a historical proof exists for its version.
 
 Only the scoped `@ketvietlab` packages are part of the supported package set. Preview releases follow semantic
-versioning but do not promise API stability before 1.0.
+versioning without promising API stability before 1.0. The [support policy](/docs/support-policy/) defines
+the compatibility rules from 1.0. Before promoting the security policy to `develop`,
+[enable private vulnerability reporting](https://docs.github.com/en/code-security/how-tos/report-and-fix-vulnerabilities/configure-vulnerability-reporting/configure-for-a-repository)
+on `ketvietlab/ketjs` so the form in the [repository security policy](https://github.com/ketvietlab/ketjs/security/policy)
+accepts reports.
 
 ## Verification gates
 
@@ -107,8 +114,14 @@ Locally, verify only the deployment being changed and its directly affected prod
 specified in `AGENTS.md`. Inspect scripts before running them; do not use the aggregate release checker
 as a routine local test command. Documentation-only edits need content and diff checks.
 
-Broad release verification belongs to promotion into `develop` and the release pull request into
-`master`. The release gate performs formatter, lint, build, dependency, type and test checks. It also:
+Broad verification runs on promotion from `integration` into `develop` and `fix/release-*` pull requests
+into `master`. The `verify` workflow runs formatter, lint, build, dependency and type checks. Its `tests`
+check requires the full Linux framework suite on Node.js 24 and 26, each with a live PostgreSQL 17 service,
+and a macOS development smoke job on Node.js 26 that exercises the development CLI and native SQLite.
+Pull requests into `master` must come from a `fix/release-*` branch in this repository. The `tests` check
+fails for any other source branch or a fork.
+
+Publication also checks these release artifacts.
 
 - verifies package metadata, repository links, license, exports, versions, and exact internal dependencies;
 - creates the same tarballs npm will receive and enforces package-size ceilings;
@@ -151,7 +164,8 @@ No publish command is part of either local script.
    `develop` before the release is retried.
 3. Merge the release pull request into `master`. The resulting `master` commit is the immutable KetJS source
    used by downstream applications; `develop` must never be used as a production dependency pin.
-4. Create and publish GitHub release `v{{VERSION}}` at that exact `master` commit.
+4. Create and publish GitHub release `v{{VERSION}}` at that exact `master` commit. For a version with a
+   prerelease suffix, select **Set as a pre-release** before publishing the GitHub release.
 5. Approve the protected `npm` environment when prompted.
 6. Confirm all five packages and provenance attestations on npm.
    The workflow repeats docs/lab/download verification against the public registry after publishing, then
@@ -173,7 +187,14 @@ npm test
 ```
 
 The workflow also supports manual dispatch for an existing tag. It refuses a tag that does not exactly match
-the coordinated package version.
+the coordinated package version. Both entry points require a published GitHub release whose prerelease
+flag matches `VERSION`.
+
+Prereleases publish all five packages to npm under `next`, leaving the stable `latest` tag in place.
+Verify both dist-tags after publishing. Consumers can opt in with `@next` or pin the exact prerelease
+version across their KetJS dependencies. Stable releases continue to use npm's default `latest` tag.
+The documentation and learning downloads follow the coordinated version deployed from `master`, which
+can be a prerelease.
 
 ## Failure and recovery
 
