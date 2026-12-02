@@ -255,6 +255,36 @@ test('cascade layers: without an order a stylesheet may go into a framework laye
   )
 })
 
+test('cascade layers: a layer that only encloses declared layers is refused, its sublayers are placed', async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'ket-layers-'))
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  await assert.rejects(
+    bootDeployment(deploymentWith(dir, undefined, 'ket'), { env: memory, port: 0 }),
+    (error: Error & { code?: string; hint?: string }) =>
+      error.code === 'E_STYLE_LAYER_UNDECLARED' &&
+      /layer "ket", which the published layer order does not place: it only encloses ket\.reset/.test(
+        error.message,
+      ) &&
+      /outrank every layer inside it/.test(error.message) &&
+      /import it into one of ket\.reset, ket\.theme, ket\.app, ket\.user/.test(error.hint ?? ''),
+  )
+  const order = ['ui.reset', 'ui.theme', ...LAYER_ORDER]
+  await assert.rejects(
+    bootDeployment(deploymentWith(dir, order, 'ui'), { env: memory, port: 0 }),
+    (error: Error & { code?: string }) =>
+      error.code === 'E_STYLE_LAYER_UNDECLARED' &&
+      /"ui", which serve\.cascadeLayers does not place: it only encloses ui\.reset, ui\.theme/.test(
+        error.message,
+      ),
+  )
+  for (const layer of ['ui.theme', 'ui.theme.vendor']) {
+    const booted = await bootDeployment(deploymentWith(dir, order, layer), { env: memory, port: 0 })
+    t.after(() => booted.close())
+    const doc = await (await fetch(`http://127.0.0.1:${booted.port}/doc`)).text()
+    assert.ok(doc.includes(`layer(${layer});`), doc)
+  }
+})
+
 // --- what wins, before and after a library moves into layers of its own ------
 //
 // A model of the cascade for one property on one element at equal specificity,
