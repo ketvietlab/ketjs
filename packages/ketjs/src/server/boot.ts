@@ -864,23 +864,31 @@ export async function bootDeploymentFromSpec(
   // A layer the order does not place takes its place from wherever it first
   // appears, which is after everything the document declared: above ket.user.
   // That is the opposite of why a stylesheet is put into a layer, so it stops the
-  // boot instead. A layer is placed when the order names it, a layer enclosing
-  // it, or a sublayer of it; `ket.vendor` is none of those under the published
-  // order and would land inside `ket` after `ket.user`.
+  // boot instead. A layer is placed when the order names it or a layer enclosing
+  // it; `ket.vendor` is neither under the published order and would land inside
+  // `ket` after `ket.user`. A layer that only encloses names in the order is not
+  // placed either: rules directly in `ket` outrank every `ket.*` sublayer, so a
+  // stylesheet imported into `ket` would beat ket.user.
   const placedOrder: readonly string[] = cascadeLayers ?? LAYER_ORDER
   const placed = (layer: string): boolean =>
-    placedOrder.some((name) => name === layer || name.startsWith(`${layer}.`) || layer.startsWith(`${name}.`))
-  for (const style of manifest.styles)
-    if (style.layer && !placed(style.layer))
-      throw new KetError({
-        code: 'E_STYLE_LAYER_UNDECLARED',
-        module: style.by,
-        message: `"${style.by}" imports ${style.href} into cascade layer "${style.layer}", which ${cascadeLayers ? 'serve.cascadeLayers' : 'the published layer order'} does not place`,
-        hint:
-          style.layer.split('.')[0] === 'ket'
-            ? `use one of ${LAYER_ORDER.join(', ')} or a sublayer of one, or a layer outside "ket" listed in serve.cascadeLayers`
-            : `add "${style.layer}" to serve.cascadeLayers, e.g. ['${style.layer}', ${LAYER_ORDER.map((name) => `'${name}'`).join(', ')}]`,
-      })
+    placedOrder.some((name) => name === layer || layer.startsWith(`${name}.`))
+  const source = cascadeLayers ? 'serve.cascadeLayers' : 'the published layer order'
+  for (const style of manifest.styles) {
+    if (!style.layer || placed(style.layer)) continue
+    const inside = placedOrder.filter((name) => name.startsWith(`${style.layer}.`))
+    throw new KetError({
+      code: 'E_STYLE_LAYER_UNDECLARED',
+      module: style.by,
+      message: inside.length
+        ? `"${style.by}" imports ${style.href} into cascade layer "${style.layer}", which ${source} does not place: it only encloses ${inside.join(', ')}, and rules directly in "${style.layer}" outrank every layer inside it`
+        : `"${style.by}" imports ${style.href} into cascade layer "${style.layer}", which ${source} does not place`,
+      hint: inside.length
+        ? `import it into one of ${inside.join(', ')} or a sublayer of one`
+        : style.layer.split('.')[0] === 'ket'
+          ? `use one of ${LAYER_ORDER.join(', ')} or a sublayer of one, or a layer outside "ket" listed in serve.cascadeLayers`
+          : `add "${style.layer}" to serve.cascadeLayers, e.g. ['${style.layer}', ${LAYER_ORDER.map((name) => `'${name}'`).join(', ')}]`,
+    })
+  }
 
   // Rendered once: the manifest is fixed for the life of the deployment.
   const styleMarkup = new Map(

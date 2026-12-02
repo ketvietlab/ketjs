@@ -400,10 +400,11 @@ export default defineModule({
 ```
 
 `ctx.styles()` renders that entry as `<style>@import url("…") layer(ui);</style>` in its
-dependency-order position. The order must place the layer: name it, a layer enclosing it or a
-sublayer of it. Boot stops with `E_STYLE_LAYER_UNDECLARED` otherwise, because a layer the order does
-not place would land after `ket.user`. Without `serve.cascadeLayers` the published order applies, so
-`ket.app` or `ket.app.vendor` is placed and `ket.vendor` is not. Modules found through `modulePaths`
+dependency-order position. The order must place the layer: name it or a layer enclosing it. Boot
+stops with `E_STYLE_LAYER_UNDECLARED` otherwise, because a layer the order does not place would land
+after `ket.user`. A layer that only encloses names in the order is not placed: rules directly in `ket`
+outrank every `ket.*` sublayer, so `ket` itself is refused. Without `serve.cascadeLayers` the
+published order applies, so `ket.app` or `ket.app.vendor` is placed and `ket.vendor` or `ket` is not. Modules found through `modulePaths`
 may declare the same entries. `layeredStylesheet(href, layer)` renders the same element for a head
 written by hand.
 
