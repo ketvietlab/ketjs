@@ -361,6 +361,24 @@ user rules no longer win over the theme's tokens, and its user rules no longer w
 tokens. A library that must keep the last word needs its rules in a layer after `ket.user`, and the
 order may put one there, for example `['ui', ...LAYER_ORDER, 'ui-overrides']`.
 
+Placing the library under the framework means every `ket.*` rule beats every library rule,
+whatever its specificity. Write application CSS with that in mind:
+
+- Do not put element resets such as `button { … }`, `a { … }` or `* { … }` in `ket.reset` while
+  a UI library is in use. Under the framework they beat the library's component styles. Leave
+  element resets to the library, or scope them to the application's own markup.
+- A broad selector in `ket.app`, such as `.toolbar button` or `[disabled]`, overrides the library
+  inside its components too, including its `:hover`, `:focus-visible` and `:disabled` states.
+  Target the application's own classes instead of the library's elements.
+- Do not give a theme token the name of a variable the library defines. A theme token is written as
+  `--ket-<name>` in `ket.theme`. If the library also sets that variable, the theme's value now wins
+  in every tier, and it overrides the values the library switches for dark mode or other states.
+  Map in one direction: the library's variables from the theme's tokens, as shown below.
+
+KetJS does not check for that collision. It would have to read the library's CSS to learn which
+variables the library sets, and a stylesheet can define them under any selector, media query or
+state.
+
 ### Stylesheets without layers
 
 Most third-party component libraries ship CSS without layers. Unlayered CSS outranks every layer,
