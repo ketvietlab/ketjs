@@ -147,12 +147,12 @@ test('cascade layers: a module declares a stylesheet into a layer by name', () =
 
 // --- one order across the running deployment -------------------------------
 
-const deploymentWith = (dir: string, cascadeLayers?: readonly string[], layered = true) => {
+const deploymentWith = (dir: string, cascadeLayers?: readonly string[], layered: boolean | string = true) => {
   writeFileSync(join(dir, 'vendor.css'), '.button { color: red }\n')
   const kit = defineModule({
     name: 'kit',
     assets: dir,
-    styles: layered ? [{ href: 'vendor.css', layer: 'ui' }] : [],
+    styles: layered ? [{ href: 'vendor.css', layer: layered === true ? 'ui' : layered }] : [],
     functions: {
       resolve: { anonymous: true, input: { path: 'text' }, effects: [], handler: () => null },
       site: {
@@ -233,6 +233,25 @@ test('cascade layers: a stylesheet in a layer the order does not place stops the
       port: 0,
     }),
     /dotted names are sublayers/,
+  )
+})
+
+test('cascade layers: without an order a stylesheet may go into a framework layer, not beside one', async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'ket-layers-'))
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  const booted = await bootDeployment(deploymentWith(dir, undefined, 'ket.app.vendor'), {
+    env: memory,
+    port: 0,
+  })
+  t.after(() => booted.close())
+  const doc = await (await fetch(`http://127.0.0.1:${booted.port}/doc`)).text()
+  assert.match(doc, /@import url\("[^"]*vendor\.css"\) layer\(ket\.app\.vendor\);/)
+  await assert.rejects(
+    bootDeployment(deploymentWith(dir, undefined, 'ket.vendor'), { env: memory, port: 0 }),
+    (error: Error & { code?: string; hint?: string }) =>
+      error.code === 'E_STYLE_LAYER_UNDECLARED' &&
+      /the published layer order/.test(error.message) &&
+      !/add "ket"/.test(error.hint ?? ''),
   )
 })
 

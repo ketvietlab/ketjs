@@ -15,7 +15,7 @@ import { withoutVersion } from './assets.ts'
 import { translator } from '../kernel/i18n.ts'
 import { KetError } from '../kernel/errors.ts'
 import { createTheme } from '../theme/render.ts'
-import { checkLayerOrder } from '../theme/tokens.ts'
+import { checkLayerOrder, LAYER_ORDER } from '../theme/tokens.ts'
 import { agentDescriptor } from '../agent/capabilities.ts'
 import { migrateOne } from '../data/fleet.ts'
 import { callFn } from './fn.ts'
@@ -861,19 +861,36 @@ export async function bootDeploymentFromSpec(
     return made
   }
 
-  // A layer the order does not name takes its place from wherever it first
+  // A layer the order does not place takes its place from wherever it first
   // appears, which is after everything the document declared: above ket.user.
   // That is the opposite of why a stylesheet is put into a layer, so it stops the
-  // boot instead.
-  const declaredParents = new Set((cascadeLayers ?? []).map((name) => name.split('.')[0]))
+  // boot instead. A layer is placed when the order names it, a layer enclosing
+  // it, or a sublayer of it; `ket.vendor` is none of those under the published
+  // order and would land inside `ket` after `ket.user`.
+  const placedOrder: readonly string[] = cascadeLayers ?? LAYER_ORDER
+  const placed = (layer: string): boolean =>
+    placedOrder.some((name) => name === layer || name.startsWith(`${layer}.`) || layer.startsWith(`${name}.`))
   for (const style of manifest.styles)
-    if (style.layer && !declaredParents.has(style.layer.split('.')[0]))
+    if (style.layer && !placed(style.layer))
       throw new KetError({
         code: 'E_STYLE_LAYER_UNDECLARED',
         module: style.by,
-        message: `"${style.by}" imports ${style.href} into cascade layer "${style.layer}", which serve.cascadeLayers does not place`,
-        hint: `add "${style.layer.split('.')[0]}" to serve.cascadeLayers, e.g. ['${style.layer.split('.')[0]}', 'ket.reset', 'ket.theme', 'ket.app', 'ket.user']`,
+        message: `"${style.by}" imports ${style.href} into cascade layer "${style.layer}", which ${cascadeLayers ? 'serve.cascadeLayers' : 'the published layer order'} does not place`,
+        hint:
+          style.layer.split('.')[0] === 'ket'
+            ? `use one of ${LAYER_ORDER.join(', ')} or a sublayer of one, or a layer outside "ket" listed in serve.cascadeLayers`
+            : `add "${style.layer}" to serve.cascadeLayers, e.g. ['${style.layer}', ${LAYER_ORDER.map((name) => `'${name}'`).join(', ')}]`,
       })
+
+  // Rendered once: the manifest is fixed for the life of the deployment.
+  const styleMarkup = new Map(
+    manifest.styles.map((style) => [
+      style.href,
+      style.layer
+        ? layeredStylesheet(style.href, style.layer)
+        : html`<link rel="stylesheet" href=${style.href}>`,
+    ]),
+  )
 
   /**
    * Every composed module's stylesheets, in dependency order, so a module that
@@ -885,10 +902,7 @@ export async function bootDeploymentFromSpec(
     html`${each(
       manifest.styles,
       (style) => style.href,
-      (style) =>
-        style.layer
-          ? layeredStylesheet(style.href, style.layer)
-          : html`<link rel="stylesheet" href=${style.href}>`,
+      (style) => styleMarkup.get(style.href)!,
     )}`
 
   /**

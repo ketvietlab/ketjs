@@ -191,20 +191,22 @@ const layerOrder = html`<style>@layer ket.reset, ket.theme, ket.app, ket.user;</
 
 // A stylesheet the framework writes is a static part of a template instead, which
 // renders as written. Only text that cannot end the <style> element gets here.
-const styleElements = new Map<string, Html>()
 const styleElement = (css: string): Html => {
-  let made = styleElements.get(css)
-  if (!made) {
-    const markup = `<style>${css}</style>`
-    made = html(Object.assign([markup], { raw: [markup] }) as TemplateStringsArray)
-    styleElements.set(css, made)
-  }
-  return made
+  const markup = `<style>${css}</style>`
+  return html(Object.assign([markup], { raw: [markup] }) as TemplateStringsArray)
 }
 
-// checkLayerOrder only lets CSS layer names through.
-const layerOrderOf = (layers: readonly string[] | undefined): Html =>
-  layers ? styleElement(layerOrderCss(layers)) : layerOrder
+// One entry per configured order, and a deployment configures one, so the cache
+// stays as small as the orders a process boots with. checkLayerOrder only lets CSS
+// layer names through.
+const layerOrders = new Map<string, Html>()
+const layerOrderOf = (layers: readonly string[] | undefined): Html => {
+  if (!layers) return layerOrder
+  const css = layerOrderCss(layers)
+  let made = layerOrders.get(css)
+  if (!made) layerOrders.set(css, (made = styleElement(css)))
+  return made
+}
 
 /**
  * A stylesheet imported into a named cascade layer, for CSS written without
