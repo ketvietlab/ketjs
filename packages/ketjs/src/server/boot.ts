@@ -15,6 +15,7 @@ import { withoutVersion } from './assets.ts'
 import { translator } from '../kernel/i18n.ts'
 import { KetError } from '../kernel/errors.ts'
 import { createTheme } from '../theme/render.ts'
+import { checkLayerOrder } from '../theme/tokens.ts'
 import { agentDescriptor } from '../agent/capabilities.ts'
 import { migrateOne } from '../data/fleet.ts'
 import { callFn } from './fn.ts'
@@ -35,7 +36,7 @@ import type { Tenants, TenantSpec } from './tenants.ts'
 import { createAdapterPool } from '../data/pool.ts'
 import type { SessionContext, Sessions, SessionOptions, SessionRecord } from './session.ts'
 import { sameSessionContext } from './sessionstore.ts'
-import { document, json, text, withHeaders } from './respond.ts'
+import { document, json, layeredStylesheet, text, withHeaders } from './respond.ts'
 import { join, isAbsolute } from 'node:path'
 import { html, each, renderToString } from '@ketvietlab/ketjs-view'
 import { sqliteStore } from './config.ts'
@@ -313,6 +314,17 @@ export type ServeSpec = {
   /** Optional dependency check for the built-in HTTP readiness probe. */
   readiness?: ReadinessOptions
   pages?: PagesSpec
+  /**
+   * The cascade layer order every page declares, when a UI library brings layers
+   * of its own or a module puts a stylesheet into one (`styles: [{ href, layer }]`).
+   * It keeps `ket.reset, ket.theme, ket.app, ket.user` in that order and adds the
+   * other layers around them, e.g. `['ui', ...LAYER_ORDER]` to put a library
+   * entirely under the framework. A dotted name is a sublayer, so the layers of
+   * one parent are written together (see `checkLayerOrder`). The document, the
+   * theme's tokens and the site's tokens all declare this one order.
+   * Absent means the published order.
+   */
+  cascadeLayers?: readonly string[]
   assets?: { prefix: string; dir: string }
   /** Immutable release/image identifier used to reject a stale browser runtime. */
   buildId?: string
@@ -480,6 +492,9 @@ export async function bootDeploymentFromSpec(
   composed?: Manifest,
 ): Promise<BootedDeployment> {
   const serve = spec.serve ?? {}
+  // Checked before anything renders, so a bad order stops the boot instead of
+  // the first page.
+  const cascadeLayers = serve.cascadeLayers ? checkLayerOrder(serve.cascadeLayers) : undefined
   const log = o.log ?? console.log
   // `o.log` above is the boot-progress printer this function has always taken;
   // `logSink` is the deployment's operational sink. Different things, and the
@@ -586,6 +601,7 @@ export async function bootDeploymentFromSpec(
             createTheme(live, modules, {
               translate: translate(config.defaultLocale),
               theme: fallbackTheme.name,
+              ...(cascadeLayers ? { cascadeLayers } : {}),
             }),
         }
 
@@ -845,6 +861,20 @@ export async function bootDeploymentFromSpec(
     return made
   }
 
+  // A layer the order does not name takes its place from wherever it first
+  // appears, which is after everything the document declared: above ket.user.
+  // That is the opposite of why a stylesheet is put into a layer, so it stops the
+  // boot instead.
+  const declaredParents = new Set((cascadeLayers ?? []).map((name) => name.split('.')[0]))
+  for (const style of manifest.styles)
+    if (style.layer && !declaredParents.has(style.layer.split('.')[0]))
+      throw new KetError({
+        code: 'E_STYLE_LAYER_UNDECLARED',
+        module: style.by,
+        message: `"${style.by}" imports ${style.href} into cascade layer "${style.layer}", which serve.cascadeLayers does not place`,
+        hint: `add "${style.layer.split('.')[0]}" to serve.cascadeLayers, e.g. ['${style.layer.split('.')[0]}', 'ket.reset', 'ket.theme', 'ket.app', 'ket.user']`,
+      })
+
   /**
    * Every composed module's stylesheets, in dependency order, so a module that
    * extends another loads after it and can override it. A deployment does not
@@ -853,9 +883,12 @@ export async function bootDeploymentFromSpec(
    */
   const styles = async (_req: IncomingMessage): Promise<Html> =>
     html`${each(
-      manifest.styles.map((style) => style.href),
-      (href) => href,
-      (href) => html`<link rel="stylesheet" href=${href}>`,
+      manifest.styles,
+      (style) => style.href,
+      (style) =>
+        style.layer
+          ? layeredStylesheet(style.href, style.layer)
+          : html`<link rel="stylesheet" href=${style.href}>`,
     )}`
 
   /**
@@ -891,7 +924,7 @@ export async function bootDeploymentFromSpec(
     styles,
     sessionsOf,
     storageOf: async (url, req) => storageFor(tenants.keyOf(url, req)),
-    document,
+    document: cascadeLayers ? (o) => document({ ...o, layers: cascadeLayers }) : document,
     joint: (url, req, key, props) =>
       tenants.ofRequest(url, req, async (t) => t.joints(localeOf(url, req)).render(key, props)),
     jointShows: (url, req, key) =>
@@ -1295,6 +1328,7 @@ export async function bootDeploymentFromSpec(
     ...(serve.readiness === undefined ? {} : { readiness: serve.readiness }),
     ...(serve.buildId === undefined ? {} : { buildId: serve.buildId }),
     ...(serve.securityHeaders === undefined ? {} : { securityHeaders: serve.securityHeaders }),
+    ...(cascadeLayers ? { cascadeLayers } : {}),
     ...(serve.streamStore ? { streamStore: serve.streamStore } : {}),
     ...(serve.streamTimeoutMs === undefined ? {} : { streamTimeoutMs: serve.streamTimeoutMs }),
     ...(serve.streamPollMs === undefined ? {} : { streamPollMs: serve.streamPollMs }),
@@ -1448,6 +1482,7 @@ export async function bootDeploymentFromSpec(
                 runtime = createTheme(t.live, modules, {
                   translate: translate(locale),
                   theme: allowed.name,
+                  ...(cascadeLayers ? { cascadeLayers } : {}),
                 })
                 dynamicThemes.set(key, runtime)
               }

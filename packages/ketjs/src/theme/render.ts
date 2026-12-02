@@ -36,6 +36,8 @@ export function createTheme(
     translate?: (key: string, params?: Record<string, unknown>) => string
     /** Select one theme when the deployment ships several. Non-theme module templates remain available. */
     theme?: string
+    /** The host's cascade layer order, declared at the top of the token stylesheet. */
+    cascadeLayers?: readonly string[]
   } = {},
 ): ThemeRuntime {
   // Islands come from modules; the theme only names them.
@@ -81,7 +83,7 @@ export function createTheme(
       sources[name] = src
     }
   }
-  const tokensCss = Object.keys(tokens).length ? tokensToCss(tokens) : ''
+  const tokensCss = Object.keys(tokens).length ? tokensToCss(tokens, 'ket.theme', opts.cascadeLayers) : ''
 
   const fillSources: Record<string, Array<{ by: string; template: string }>> = {}
   for (const fill of manifest.fills) {
