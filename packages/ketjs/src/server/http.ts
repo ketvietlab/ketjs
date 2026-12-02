@@ -22,7 +22,7 @@ import type { ReadinessOptions } from './health.ts'
 import { atTraceBoundary, hasTraceContext, requestTrace, traceErrorCode, traceOperation } from './tracing.ts'
 import type { TraceOutcome } from './tracing.ts'
 import { composeCors } from '../kernel/cors.ts'
-import { partitionTokens, tokensToCss } from '../theme/tokens.ts'
+import { checkLayerOrder, partitionTokens, tokensToCss } from '../theme/tokens.ts'
 import { createStreams, memoryStreamStore, streamsOf } from './stream.ts'
 import type { Streams } from './stream.ts'
 import type { StreamStore } from './stream.ts'
@@ -227,6 +227,12 @@ export type ServeOpts = {
    * differ without either of them forking it.
    */
   siteTokens?: (url: URL, req: IncomingMessage) => Promise<Record<string, string> | null>
+  /**
+   * The host's cascade layer order, for the site tokens' stylesheet. Pass the same
+   * order to `document()` and `createTheme()`; `serveDeployment` does all three
+   * from `serve.cascadeLayers`. Defaults to the published order.
+   */
+  cascadeLayers?: readonly string[]
   /** Theme region returned for progressive GET navigation. */
   pageRegion?: string
 }
@@ -852,6 +858,8 @@ export async function createHttpServer(
 ) {
   if (!o.adapter && !o.pool)
     throw new KetErr({ code: 'E_NO_DATABASE', message: 'createKetServer needs either an adapter or a pool' })
+  // A bad order fails here, at start, rather than on the first token request.
+  if (o.cascadeLayers) checkLayerOrder(o.cascadeLayers)
   if (o.pool && !o.resolveDatastore)
     throw new KetErr({
       code: 'E_NO_RESOLVER',
@@ -1152,7 +1160,9 @@ export async function createHttpServer(
         const overrides = (await o.siteTokens?.(url, req)) ?? null
         const { safe } = partitionTokens(overrides ?? {})
         return res.end(
-          Object.keys(safe).length ? `${theme.tokensCss}\n${tokensToCss(safe, 'ket.app')}` : theme.tokensCss,
+          Object.keys(safe).length
+            ? `${theme.tokensCss}\n${tokensToCss(safe, 'ket.app', o.cascadeLayers)}`
+            : theme.tokensCss,
         )
       }
       if (url.pathname === '/_ket/islands.js') {

@@ -1302,7 +1302,7 @@ export type KetModule = Readonly<ModuleMeta> & {
     readonly templates: Record<string, string>;
     readonly provides: readonly string[];
     readonly assets: string | URL | null;
-    readonly styles: readonly (string | URL)[];
+    readonly styles: readonly StyleEntry[];
     readonly routes: Record<string, RouteEntry>;
     readonly reserves: readonly string[];
     readonly islands: Record<string, import('@ketvietlab/ketjs-view').AnyIslandDefinition>;
@@ -1545,6 +1545,7 @@ export type Manifest = {
     styles: Array<{
         by: string;
         href: string;
+        layer?: string;
     }>;
     routes: Record<string, {
         by: string;
@@ -1780,7 +1781,7 @@ export type ModuleSpec = ModuleMeta & {
     templates?: Record<string, string>;
     provides?: string[];
     assets?: URL | string;
-    styles?: Array<string | URL>;
+    styles?: StyleEntry[];
     routes?: Record<string, RouteEntry>;
     reserves?: string[];
     islands?: Record<string, import('@ketvietlab/ketjs-view').AnyIslandDefinition>;
@@ -2573,6 +2574,7 @@ export type ServeSpec = {
     shutdownGraceMs?: number;
     readiness?: ReadinessOptions;
     pages?: PagesSpec;
+    cascadeLayers?: readonly string[];
     assets?: {
         prefix: string;
         dir: string;
@@ -2777,6 +2779,12 @@ export type StreamStore = {
     subscribe(topic: string, cb: () => void): () => void;
     readonly notifies?: boolean;
     sweep(olderThanMs: number): Promise<number>;
+};
+
+## StyleEntry (type)
+export type StyleEntry = string | URL | {
+    href: string | URL;
+    layer: string;
 };
 
 ## Table (type)
@@ -3053,6 +3061,9 @@ const changeset: (manifest: Manifest, model: string, params: Row, base?: Row | n
     timezone?: string;
 }) => Changeset;
 
+## checkLayerOrder (value)
+export declare function checkLayerOrder(order?: readonly string[]): readonly string[];
+
 ## claimDue (value)
 export declare function claimDue(adapter: Adapter, manifest: Manifest, o: {
     now: Date;
@@ -3232,6 +3243,7 @@ export declare function createTheme(manifest: Manifest, modules: KetModule[], op
     filters?: Record<string, Filter>;
     translate?: (key: string, params?: Record<string, unknown>) => string;
     theme?: string;
+    cascadeLayers?: readonly string[];
 }): ThemeRuntime;
 
 ## cspNonce (value)
@@ -3312,6 +3324,7 @@ export declare function document(o: {
     title?: string;
     head?: Html;
     body: Html;
+    layers?: readonly string[];
 }): Html;
 
 ## domHost (value)
@@ -3504,6 +3517,12 @@ const issuesFromFieldErrors: (errors: readonly {
 export declare function json(value: unknown, o?: {
     status?: number;
 }): RouteResult;
+
+## layerOrderCss (value)
+const layerOrderCss: (order?: readonly string[]) => string;
+
+## layeredStylesheet (value)
+export declare function layeredStylesheet(href: string, layer: string): Html;
 
 ## leveledLog (value)
 export declare function leveledLog(driver: LogDriver, min: LogLevel): LogDriver;
@@ -3824,7 +3843,7 @@ export declare function tickAt(schedule: JobSchedule, now: Date, defaultTimezone
 export declare function ticksBetween(schedule: JobSchedule, from: string, to: string): number;
 
 ## tokensToCss (value)
-export declare function tokensToCss(tokens: Record<string, string>, layer?: (typeof LAYER_ORDER)[number]): string;
+export declare function tokensToCss(tokens: Record<string, string>, layer?: (typeof LAYER_ORDER)[number], order?: readonly string[]): string;
 
 ## traceOf (value)
 export declare function traceOf(value: string | null | undefined, secret: string | null): string | null;
@@ -4151,6 +4170,7 @@ export type ServeOpts = {
     pageScope?: (url: URL, req: IncomingMessage) => Record<string, unknown> | Promise<Record<string, unknown>>;
     pagePrivate?: (url: URL, req: IncomingMessage) => boolean;
     siteTokens?: (url: URL, req: IncomingMessage) => Promise<Record<string, string> | null>;
+    cascadeLayers?: readonly string[];
     pageRegion?: string;
 };
 

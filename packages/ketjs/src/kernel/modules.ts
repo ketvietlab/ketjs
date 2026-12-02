@@ -213,6 +213,15 @@ async function scanModulePaths(
   return { roots, catalog }
 }
 
+const isStyleHref = (value: unknown): boolean => typeof value === 'string' || value instanceof URL
+
+const isStyleEntry = (value: unknown): boolean =>
+  isStyleHref(value) ||
+  (!!value &&
+    typeof value === 'object' &&
+    isStyleHref((value as { href?: unknown }).href) &&
+    typeof (value as { layer?: unknown }).layer === 'string')
+
 const assertModule = (value: unknown, source: ModuleSource): KetModule => {
   if (!value || typeof value !== 'object' || Array.isArray(value))
     return fail('E_MODULE_EXPORT', `${source.entry} must default-export a module created by defineModule()`)
@@ -228,11 +237,15 @@ const assertModule = (value: unknown, source: ModuleSource): KetModule => {
     return fail('E_MODULE_EXPORT', `module "${source.name}" must declare a string version`)
   if (!Array.isArray(module.depends) || module.depends.some((name) => typeof name !== 'string'))
     return fail('E_MODULE_EXPORT', `module "${source.name}" must declare a string dependency list`)
-  for (const key of ['requires', 'provides', 'styles', 'omits'] as const) {
+  for (const key of ['requires', 'provides', 'omits'] as const) {
     const field = module[key]
     if (!Array.isArray(field) || field.some((value) => typeof value !== 'string'))
       return fail('E_MODULE_EXPORT', `module "${source.name}" has invalid "${key}"; export defineModule(...)`)
   }
+  // A path under the module's assets, a file URL, or either imported into a named
+  // cascade layer. Composition checks the layer name and the URL's scheme.
+  if (!Array.isArray(module.styles) || !module.styles.every(isStyleEntry))
+    return fail('E_MODULE_EXPORT', `module "${source.name}" has invalid "styles"; export defineModule(...)`)
   for (const key of [
     'models',
     'extend',

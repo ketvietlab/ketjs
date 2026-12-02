@@ -652,6 +652,7 @@ export type ServeSpec = {
     shutdownGraceMs?: number;
     readiness?: ReadinessOptions;
     pages?: PagesSpec;
+    cascadeLayers?: readonly string[];
     assets?: {
         prefix: string;
         dir: string;
@@ -1712,7 +1713,7 @@ export type KetModule = Readonly<ModuleMeta> & {
     readonly templates: Record<string, string>;
     readonly provides: readonly string[];
     readonly assets: string | URL | null;
-    readonly styles: readonly (string | URL)[];
+    readonly styles: readonly StyleEntry[];
     readonly routes: Record<string, RouteEntry>;
     readonly reserves: readonly string[];
     readonly islands: Record<string, import('@ketvietlab/ketjs-view').AnyIslandDefinition>;
@@ -1788,6 +1789,7 @@ export type Manifest = {
     styles: Array<{
         by: string;
         href: string;
+        layer?: string;
     }>;
     routes: Record<string, {
         by: string;
@@ -1978,6 +1980,12 @@ export type SectionDef = {
 export type SlotDef = {
     accepts?: string[];
     max?: number;
+};
+
+### packages/ketjs/dist/types.d.ts — StyleEntry
+export type StyleEntry = string | URL | {
+    href: string | URL;
+    layer: string;
 };
 
 ### packages/ketjs/dist/types.d.ts — TaxonomyDef
