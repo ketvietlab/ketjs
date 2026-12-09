@@ -28,15 +28,17 @@ export function auditDocuments(root = ROOT) {
       const first = body.split('\n')[0]
       const expression = /^(?:ts|typescript|tsx|js|javascript|jsonc)$/.test(language)
         ? /^\/\/ File: \S+/
-        : /^(?:bash|sh|shell)$/.test(language)
-          ? /^# Run from: \S+/
-          : language === 'mermaid'
-            ? /^%% File: \S+/
-            : /^(?:liquid|ktl)$/.test(language)
-              ? /^\{% comment %\} File: \S+ \{% endcomment %\}$/
-              : /^(?:markdown|md|html)$/.test(language)
-                ? /^<!-- File: \S+ -->$/
-                : /^# File: \S+/
+        : language === 'css'
+          ? /^\/\* File: \S+ \*\/$/
+          : /^(?:bash|sh|shell)$/.test(language)
+            ? /^# Run from: \S+/
+            : language === 'mermaid'
+              ? /^%% File: \S+/
+              : /^(?:liquid|ktl)$/.test(language)
+                ? /^\{% comment %\} File: \S+ \{% endcomment %\}$/
+                : /^(?:markdown|md|html)$/.test(language)
+                  ? /^<!-- File: \S+ -->$/
+                  : /^# File: \S+/
       if (!expression.test(first))
         throw new Error(`${file}: ${language || 'text'} fence lacks a location comment: ${first}`)
     }

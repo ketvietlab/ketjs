@@ -94,3 +94,36 @@ export type {
   RenderIslandOptions,
 } from './island.ts'
 export type { JSXChild, JSXComponent, IntrinsicProps } from './jsx-runtime.ts'
+export { defineStore } from './store.ts'
+export type {
+  TaskConcurrency,
+  TaskOptions,
+  TaskOutcome,
+  Task,
+  StoreScope,
+  StoreMembers,
+  Store,
+  StoreFactory,
+} from './store.ts'
+export { createMirror } from './mirror.ts'
+export type {
+  MirrorKey,
+  MirrorStatus,
+  MirrorRetry,
+  MirrorOptions,
+  MirrorLoadContext,
+  MirrorReadOptions,
+  MirrorReading,
+  MirrorPagesOptions,
+  MirrorPaging,
+  MirrorPatch,
+  MirrorWriteContext,
+  MirrorWriteOptions,
+  MirrorWriteOutcome,
+  MirrorWriting,
+  MirrorSnapshotEntry,
+  MirrorSnapshot,
+  MirrorMatch,
+  MirrorPrefetchOptions,
+  Mirror,
+} from './mirror.ts'

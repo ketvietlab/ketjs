@@ -1,6 +1,6 @@
 {
   "name": "@ketvietlab/create-view",
-  "version": "1.0.0-rc.1",
+  "version": "1.0.0-rc.2",
   "description": "Create a static HTML project powered by ketjs-view.",
   "type": "module",
   "license": "MIT",

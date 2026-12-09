@@ -23,6 +23,7 @@ This release candidate coordinates all five KetJS packages. Pin every KetJS pack
 - **Deployment and HTTP.** `ket serve` binds to loopback by default. Containers that accept external traffic must set `HOST=0.0.0.0`. Review framing, HSTS, CSP nonces, cache behavior and opt-in CORS. Switch platform probes to `/_ket/health/live` or `/_ket/health/ready`, and use CLI commands for workspace diagnostics in production.
 - **Datastores and observability.** Rehearse the persisted-format upgrade in staging. Preserve session signing secrets and tenant bindings. Review the nullable queue `traceparent` column before deploying HTTP and worker roles together. KetJS also reuses committed queue and idempotency schema setup on SQLite and PostgreSQL.
 - **Integrations and new projects.** SMTP is available from `@ketvietlab/ketjs/smtp`. Both `ket new` starters include a non-root container image with a readiness check.
+- **View entry point.** `defineStore`, `createMirror` and their public types are exported from the root `@ketvietlab/ketjs-view` entry point. The `@ketvietlab/ketjs-view/store` and `@ketvietlab/ketjs-view/mirror` subpaths remain supported.
 - **Support.** The stable 1.x policy covers SemVer, deprecation windows and the Node.js 24/26 and PostgreSQL 17 support matrix. See the [support policy](/docs/support-policy/) before changing runtime images.
 
 ## 1.0 behavior changes

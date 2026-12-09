@@ -102,7 +102,7 @@ in the same change.
   `README.md`, agent and contribution rules in `AGENTS.md`, and package-specific contracts in the
   affected package's `README.md`.
 - Every fenced code block in documentation must begin with a language-valid location comment:
-  `// File: path` for TypeScript, JavaScript, TSX, and JSONC; `# Run from: path` for shell commands;
+  `// File: path` for TypeScript, JavaScript, TSX, and JSONC; `/* File: path */` for CSS; `# Run from: path` for shell commands;
   `%% File: path` for Mermaid; `{% comment %} File: path {% endcomment %}` for Liquid/KTL;
   `<!-- File: path -->` for Markdown and HTML; and `# File: path` for text, HTTP, and other plain
   examples. Use a concrete repository or example-project path, not a vague label.
