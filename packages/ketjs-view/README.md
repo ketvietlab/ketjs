@@ -47,13 +47,14 @@ This build compiles the view package independently, without the application serv
 
 It performs no I/O of its own, so any HTTP, GraphQL or SDK transport works. Nothing loads before
 `attach(lifetime)`, so a server render stays pure. A change of `scope` drops every cached answer.
+`createMirror` and its types are also exported from the root `@ketvietlab/ketjs-view` entry point.
 Read [Server state with Mirror](../docs/content/docs/view-mirror.md).
 
 ## Island stores
 
 `@ketvietlab/ketjs-view/store` keeps the state of one island instance:
 
-- `defineStore(id, setup)` returns a factory, called once per instance, so state is never shared
+- `defineStore(id, setup)`, also exported from the root `@ketvietlab/ketjs-view` entry point, returns a factory, called once per instance, so state is never shared
   between instances or server requests;
 - outside the store, its state is read-only; actions write in one batch;
 - tasks resolve to outcomes and use `exclusive` or `latest` concurrency;
