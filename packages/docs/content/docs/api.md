@@ -184,6 +184,7 @@ include `ReportDocument`, `ReportElement`, `ReportNode`, `PdfRenderOptions`, `Tr
 | `createTheme`, `compileKtl`, `loadTemplates`, `createJoints` | Compile and execute the theme boundary. |
 | `makeDrop`, `makeDrops`, `sealScope` | Expose controlled view-model values to KTL. |
 | `tokensToCss`, `scopedCss` | Convert design tokens into layered and scoped CSS. |
+| `checkLayerOrder`, `layerOrderCss`, `layeredStylesheet` | Check a host's cascade layer order, write its `@layer` statement, and import an unlayered stylesheet into a named layer. |
 | `isTokenValue`, `partitionTokens` | Check a token value typed into a form, and split a record into renderable and refused tokens. |
 | `renderToString`, `hydrateRoot`, `mount`, `mountHydrated` | Selected `@ketvietlab/ketjs-view` rendering helpers. |
 | `defineIsland`, `renderIsland`, `hydrateIslands`, `createIslandManager`, `ISLAND_TAG` | Type, server-render, hydrate, and reconcile named islands. |
@@ -212,7 +213,7 @@ import {
 } from '@ketvietlab/ketjs/theme'
 ```
 
-It also exports `LAYER_ORDER` and the `Compiled`, `Filter`, `Scope`, and `Joints` types.
+It also exports `LAYER_ORDER`, `LAYER_ORDER_CSS`, `checkLayerOrder`, `isLayerName`, `layerOrderCss` and the `Compiled`, `Filter`, `Scope`, and `Joints` types.
 
 ## `@ketvietlab/ketjs/smtp`
 

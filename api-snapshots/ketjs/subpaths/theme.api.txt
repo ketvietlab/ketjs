@@ -21,6 +21,9 @@ const LAYER_ORDER_CSS: string;
 ## Scope (type)
 export type Scope = Record<string, unknown>;
 
+## checkLayerOrder (value)
+export declare function checkLayerOrder(order?: readonly string[]): readonly string[];
+
 ## compileKtl (value)
 export declare function compileKtl(source: string, opts?: CompileOpts): Compiled;
 
@@ -35,7 +38,14 @@ export declare function createTheme(manifest: Manifest, modules: KetModule[], op
     filters?: Record<string, Filter>;
     translate?: (key: string, params?: Record<string, unknown>) => string;
     theme?: string;
+    cascadeLayers?: readonly string[];
 }): ThemeRuntime;
+
+## isLayerName (value)
+const isLayerName: (value: unknown) => value is string;
+
+## layerOrderCss (value)
+const layerOrderCss: (order?: readonly string[]) => string;
 
 ## loadTemplates (value)
 export declare function loadTemplates(dir: URL | string): Record<string, string>;
@@ -53,7 +63,7 @@ export declare function scopedCss(section: string, css: string): string;
 export declare function sealScope(scope: Record<string, unknown>): Record<string, unknown>;
 
 ## tokensToCss (value)
-export declare function tokensToCss(tokens: Record<string, string>, layer?: (typeof LAYER_ORDER)[number]): string;
+export declare function tokensToCss(tokens: Record<string, string>, layer?: (typeof LAYER_ORDER)[number], order?: readonly string[]): string;
 
 # Referenced workspace declarations
 
@@ -1260,7 +1270,7 @@ export type KetModule = Readonly<ModuleMeta> & {
     readonly templates: Record<string, string>;
     readonly provides: readonly string[];
     readonly assets: string | URL | null;
-    readonly styles: readonly (string | URL)[];
+    readonly styles: readonly StyleEntry[];
     readonly routes: Record<string, RouteEntry>;
     readonly reserves: readonly string[];
     readonly islands: Record<string, import('@ketvietlab/ketjs-view').AnyIslandDefinition>;
@@ -1336,6 +1346,7 @@ export type Manifest = {
     styles: Array<{
         by: string;
         href: string;
+        layer?: string;
     }>;
     routes: Record<string, {
         by: string;
@@ -1526,6 +1537,12 @@ export type SectionDef = {
 export type SlotDef = {
     accepts?: string[];
     max?: number;
+};
+
+### packages/ketjs/dist/types.d.ts — StyleEntry
+export type StyleEntry = string | URL | {
+    href: string | URL;
+    layer: string;
 };
 
 ### packages/ketjs/dist/types.d.ts — TaxonomyDef

@@ -1,6 +1,6 @@
 {
   "name": "@ketvietlab/ketjs",
-  "version": "1.0.0-rc.1",
+  "version": "1.0.0-rc.2",
   "description": "Ket — a zero-dependency, module-composable, theme-driven fullstack framework for Node.",
   "type": "module",
   "license": "MIT",
@@ -55,7 +55,7 @@
     "ket": "dist/cli.js"
   },
   "dependencies": {
-    "@ketvietlab/ketjs-view": "1.0.0-rc.1"
+    "@ketvietlab/ketjs-view": "1.0.0-rc.2"
   },
   "publishConfig": {
     "access": "public",
