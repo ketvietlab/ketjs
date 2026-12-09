@@ -13,6 +13,7 @@ import type { KetModule, Manifest, ComposedModel, ModulePermissionsDef } from '.
 import { ambiguousRoutes, parseRoutePattern } from './routes.ts'
 import type { RoutePattern } from './routes.ts'
 import { tableNameFor } from '../data/migrate.ts'
+import { isLayerName } from '../theme/tokens.ts'
 import { compilePermissionBundles } from './permissions.ts'
 import { composeHttpBindings, FN_RETURNS } from './http-binding.ts'
 import { composeCors } from './cors.ts'
@@ -293,7 +294,19 @@ export function compose(
   // stylesheet after it and can override it. That ordering is the point.
   for (const m of order) {
     if (m.assets) manifest.assets[m.name] = typeof m.assets === 'string' ? m.assets : m.assets.pathname
-    for (const [index, declared] of m.styles.entries()) {
+    for (const [index, entry] of m.styles.entries()) {
+      const layered = typeof entry === 'object' && !(entry instanceof URL)
+      const declared = layered ? entry.href : entry
+      if (layered && !isLayerName(entry.layer)) {
+        diag.add({
+          code: 'E_STYLE_LAYER_NAME',
+          module: m.name,
+          message: `"${m.name}" imports stylesheet ${index} into ${JSON.stringify(entry.layer)}, which is not a CSS layer name`,
+          hint: 'use a name such as "ui" or "ui.vendor", and list it in serve.cascadeLayers',
+        })
+        continue
+      }
+      const layer = layered ? { layer: entry.layer } : {}
       if (declared instanceof URL) {
         if (declared.protocol !== 'file:') {
           diag.add({
@@ -317,7 +330,7 @@ export function compose(
           continue
         }
         manifest.assets[owner] = declared.pathname.slice(0, slash)
-        manifest.styles.push({ by: m.name, href: `/_ket/asset/${owner}/${file}` })
+        manifest.styles.push({ by: m.name, href: `/_ket/asset/${owner}/${file}`, ...layer })
         continue
       }
       if (!m.assets) {
@@ -329,7 +342,7 @@ export function compose(
         })
         continue
       }
-      manifest.styles.push({ by: m.name, href: `/_ket/asset/${m.name}/${declared}` })
+      manifest.styles.push({ by: m.name, href: `/_ket/asset/${m.name}/${declared}`, ...layer })
     }
     for (const [path, make] of Object.entries(m.routes)) {
       let pattern: RoutePattern

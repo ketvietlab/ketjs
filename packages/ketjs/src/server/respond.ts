@@ -16,6 +16,7 @@
 import { renderToString, html, when, each } from '@ketvietlab/ketjs-view'
 import type { TemplateResult } from '@ketvietlab/ketjs-view'
 import type { IncomingMessage } from 'node:http'
+import { isLayerName, layerOrderCss } from '../theme/tokens.ts'
 import type { WebSocketSession } from './websocket.ts'
 
 /** Markup that has been through the escaper. The only thing that may become HTML. */
@@ -188,15 +189,53 @@ export function withHeaders(result: RouteResult, headers: Record<string, string>
 // honest by a test against LAYER_ORDER_CSS.
 const layerOrder = html`<style>@layer ket.reset, ket.theme, ket.app, ket.user;</style>`
 
+// A stylesheet the framework writes is a static part of a template instead, which
+// renders as written. Only text that cannot end the <style> element gets here.
+const styleElement = (css: string): Html => {
+  const markup = `<style>${css}</style>`
+  return html(Object.assign([markup], { raw: [markup] }) as TemplateStringsArray)
+}
+
+// One entry per configured order, and a deployment configures one, so the cache
+// stays as small as the orders a process boots with. checkLayerOrder only lets CSS
+// layer names through.
+const layerOrders = new Map<string, Html>()
+const layerOrderOf = (layers: readonly string[] | undefined): Html => {
+  if (!layers) return layerOrder
+  const css = layerOrderCss(layers)
+  let made = layerOrders.get(css)
+  if (!made) layerOrders.set(css, (made = styleElement(css)))
+  return made
+}
+
+/**
+ * A stylesheet imported into a named cascade layer, for CSS written without
+ * layers. A <link> cannot name a layer; `@import … layer()` can, and keeps the
+ * stylesheet where the head puts it. The URL is a CSS string with every character
+ * that could end the string or the element escaped.
+ */
+export function layeredStylesheet(href: string, layer: string): Html {
+  if (!isLayerName(layer)) throw new Error(`cascade layer ${JSON.stringify(layer)} is not a CSS layer name`)
+  const url = href.replace(/["\\<>\n\r\f]/g, (c) => `\\${c.charCodeAt(0).toString(16)} `)
+  return styleElement(`@import url("${url}") layer(${layer});`)
+}
+
 /**
  * The document every screen sits in, as markup rather than as a string.
  *
  * `lang` reaches the first attribute on the page, which is where i18n starts and
  * where the old concatenated shell put whatever the query string said.
  */
-export function document(o: { lang: string; title?: string; head?: Html; body: Html }): Html {
+export function document(o: {
+  lang: string
+  title?: string
+  head?: Html
+  body: Html
+  /** The host's cascade layer order (see checkLayerOrder); the published order when absent. */
+  layers?: readonly string[]
+}): Html {
   return html`<html lang=${o.lang}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">${when(
     o.title !== undefined,
     () => html`<title>${o.title}</title>`,
-  )}${layerOrder}${o.head ?? ''}</head><body>${o.body}</body></html>`
+  )}${layerOrderOf(o.layers)}${o.head ?? ''}</head><body>${o.body}</body></html>`
 }

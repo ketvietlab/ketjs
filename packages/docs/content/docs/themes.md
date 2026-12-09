@@ -316,6 +316,121 @@ Tokens land in `ket.theme`; application styles load after them in dependency ord
 component CSS to tokens instead of hard-coding a second palette. `ThemeRuntime.tokensCss` carries the
 same stylesheet for a caller rendering outside the HTTP server.
 
+Every document declares the order in a `<style>` before the first stylesheet, and the token
+stylesheet at `/_ket/tokens.css` opens with the same statement. Site tokens from
+`serve.pages.siteResolve` land in `ket.app`, above the theme's.
+
+### UI libraries with layers of their own
+
+A component library that writes into layers of its own, such as `ui.reset` or `ui.theme`, declares
+them after the document's statement. Every one of its rules then outranks the theme's tokens, the
+site's tokens and the application's styles, its reset included. Declare one order that places the
+library, with `serve.cascadeLayers`:
+
+```ts
+// File: src/deployment.ts
+import { defineDeployment, LAYER_ORDER } from '@ketvietlab/ketjs'
+
+export default defineDeployment({
+  name: 'shop',
+  modules: [/* … */],
+  serve: {
+    // The whole library under the framework.
+    cascadeLayers: ['ui', ...LAYER_ORDER],
+  },
+})
+```
+
+The document, the theme's tokens and the site's tokens all declare that one order. Without
+`cascadeLayers` the framework writes exactly the published `ket.reset, ket.theme, ket.app, ket.user`.
+
+The order may name flat layers (`ui-vendor`) or dotted ones (`ui`, `ui.reset`), and adds them
+around the framework's four, which stay in their published order. Boot refuses an order that
+does not keep them, names a layer twice, or uses something that is not a layer name.
+
+A dotted name is a sublayer: `ui.reset` sits inside `ui`, and `ui` takes one place in the order,
+where it first appears. The library's tiers therefore cannot be interleaved with the framework's.
+`ui.reset, ket.reset, ui.theme, ket.theme, …` reads like interleaving but places all of `ui` under
+all of `ket`, so `checkLayerOrder()` refuses any order that splits a parent and asks for its layers
+to be written together.
+
+With the library under the framework, the theme's tokens still win over the library's reset and
+theme rules, and the site's tokens over its reset, theme and app rules. Application styles win over
+the library in every tier. Unlike a library writing into `ket.*` itself, the library's app and
+user rules no longer win over the theme's tokens, and its user rules no longer win over site
+tokens. A library that must keep the last word needs its rules in a layer after `ket.user`, and the
+order may put one there, for example `['ui', ...LAYER_ORDER, 'ui-overrides']`.
+
+Placing the library under the framework means every `ket.*` rule beats every library rule,
+whatever its specificity. Write application CSS with that in mind:
+
+- Do not put element resets such as `button { … }`, `a { … }` or `* { … }` in `ket.reset` while
+  a UI library is in use. Under the framework they beat the library's component styles. Leave
+  element resets to the library, or scope them to the application's own markup.
+- A broad selector in `ket.app`, such as `.toolbar button` or `[disabled]`, overrides the library
+  inside its components too, including its `:hover`, `:focus-visible` and `:disabled` states.
+  Target the application's own classes instead of the library's elements.
+- Do not give a theme token the name of a variable the library defines. A theme token is written as
+  `--ket-<name>` in `ket.theme`. If the library also sets that variable, the theme's value now wins
+  in every tier, and it overrides the values the library switches for dark mode or other states.
+  Map in one direction: the library's variables from the theme's tokens, as shown below.
+
+KetJS does not check for that collision. It would have to read the library's CSS to learn which
+variables the library sets, and a stylesheet can define them under any selector, media query or
+state.
+
+### Stylesheets without layers
+
+Most third-party component libraries ship CSS without layers. Unlayered CSS outranks every layer,
+`ket.user` included, so no theme or site token could override it. A module imports such a
+stylesheet into a named layer instead of linking it:
+
+```ts
+// File: modules/storefront/module.ts
+import { defineModule } from '@ketvietlab/ketjs'
+
+export default defineModule({
+  name: 'storefront',
+  assets: new URL('./assets/', import.meta.url),
+  styles: [
+    'storefront.css',
+    { href: new URL(import.meta.resolve('vendor-ui/dist/styles.css')), layer: 'ui' },
+  ],
+})
+```
+
+`ctx.styles()` renders that entry as `<style>@import url("…") layer(ui);</style>` in its
+dependency-order position. The order must place the layer: name it or a layer enclosing it. Boot
+stops with `E_STYLE_LAYER_UNDECLARED` otherwise, because a layer the order does not place would land
+after `ket.user`. A layer that only encloses names in the order is not placed: rules directly in `ket`
+outrank every `ket.*` sublayer, so `ket` itself is refused. Without `serve.cascadeLayers` the
+published order applies, so `ket.app` or `ket.app.vendor` is placed and `ket.vendor` or `ket` is not. Modules found through `modulePaths`
+may declare the same entries. `layeredStylesheet(href, layer)` renders the same element for a head
+written by hand.
+
+Three things change with the import:
+
+- `!important` reverses layer order, so an `!important` declaration in `ui` beats one in `ket.*`.
+- An `@import` starts loading after the `<style>` element is parsed, slightly later than a `<link>`.
+- The default `style-src 'self' 'unsafe-inline'` policy admits it. A stricter policy must allow the
+  inline element and the imported URL.
+
+### Theming another design system
+
+Theme tokens become `--ket-*` custom properties and nothing else. KetJS does not write them into
+another library's variables, such as `--md-sys-color-primary`, `--p-color-bg` or `--cds-interactive`.
+To theme such a library, the deployment maps its variables to tokens in a layer above the library's:
+
+```css
+/* File: modules/storefront/assets/storefront.css */
+@layer ket.app {
+  :root {
+    --md-sys-color-primary: var(--ket-accent);
+    --md-sys-color-surface: var(--ket-surface);
+  }
+}
+```
+
 ## Theme verification
 
 Before distributing a theme:
