@@ -239,3 +239,25 @@ test('module paths: repeatable CLI path supplements the workspace declaration', 
   assert.equal(result.status, 0, result.stderr)
   assert.match(result.stdout, /all contracts hold/)
 })
+
+test('module paths: discovered modules may import stylesheets into a cascade layer', async (t) => {
+  const f = fixture(t)
+  const addons = f.addRoot('addons')
+  const styled = (styles: string) =>
+    moduleBody('custom_ui').replace('styles: Object.freeze([])', `styles: Object.freeze(${styles})`)
+  f.addModule(addons, 'custom_ui', {
+    body: styled(`[{ href: 'lib.css', layer: 'ui' }, 'site.css', new URL('file:///kit/vendor.css')]`),
+  })
+  const resolved = await resolveWorkspace(
+    { modulePaths: [addons], deployments: [app(['custom_ui'])] },
+    { baseUrl: f.baseUrl },
+  )
+  assert.deepEqual(resolved.deployments[0]!.modules[0]!.styles[0], { href: 'lib.css', layer: 'ui' })
+
+  const broken = f.addRoot('broken')
+  f.addModule(broken, 'custom_ui', { body: styled(`[{ href: 'lib.css' }]`) })
+  await assert.rejects(
+    resolveWorkspace({ modulePaths: [broken], deployments: [app(['custom_ui'])] }, { baseUrl: f.baseUrl }),
+    /invalid "styles"/,
+  )
+})

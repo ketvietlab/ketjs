@@ -686,6 +686,12 @@ export type BrowserBehaviorContext = {
 
 export type BrowserBehavior = (context: BrowserBehaviorContext) => undefined | (() => void)
 
+/**
+ * One stylesheet a module declares: a path under its `assets`, a file URL, or
+ * either of those imported into a named cascade layer.
+ */
+export type StyleEntry = string | URL | { href: string | URL; layer: string }
+
 export type ModuleSpec = ModuleMeta & {
   kind?: 'module' | 'theme'
   name: string
@@ -746,8 +752,14 @@ export type ModuleSpec = ModuleMeta & {
    * Declared rather than linked by hand: a deployment that names another module's
    * stylesheet has to know that module's file layout, and goes on linking it long
    * after the module leaves the composition.
+   *
+   * `{ href, layer }` imports the stylesheet into a named cascade layer instead of
+   * linking it. That is for CSS written without layers, such as a third-party
+   * component library: unlayered CSS outranks every layer, `ket.user` included,
+   * so nothing the theme or the site sets could override it. The deployment must
+   * name the layer in `serve.cascadeLayers`.
    */
-  styles?: Array<string | URL>
+  styles?: StyleEntry[]
   /**
    * Routes this module serves, one factory per path or dynamic segment pattern.
    *
@@ -801,7 +813,7 @@ export type KetModule = Readonly<ModuleMeta> & {
   readonly templates: Record<string, string>
   readonly provides: readonly string[]
   readonly assets: string | URL | null
-  readonly styles: readonly (string | URL)[]
+  readonly styles: readonly StyleEntry[]
   readonly routes: Record<string, RouteEntry>
   readonly reserves: readonly string[]
   readonly islands: Record<string, import('@ketvietlab/ketjs-view').AnyIslandDefinition>
@@ -844,7 +856,8 @@ export type Manifest = {
   /** Static file directories, per module or resolved package stylesheet, behind /_ket/asset/. */
   assets: Record<string, string>
   /** Stylesheets in dependency order. */
-  styles: Array<{ by: string; href: string }>
+  /** `layer` when the stylesheet is imported into a named cascade layer. */
+  styles: Array<{ by: string; href: string; layer?: string }>
   /** Path -> the module that owns it and the factory that builds its handler. */
   routes: Record<
     string,
