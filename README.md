@@ -1,3 +1,8 @@
+> [!IMPORTANT]
+> **KetJS has moved to [faifoapp/ketjs](https://github.com/faifoapp/ketjs).**
+> This repository is archived. Continue development and report issues in the new repository.
+> New npm scope: `@faifoapp` (`@faifoapp/ketjs`). See the [new README](https://github.com/faifoapp/ketjs#readme) for installation instructions and release status.
+
 # KetJS
 
 **Build modular fullstack applications. Keep the contracts explicit.**
